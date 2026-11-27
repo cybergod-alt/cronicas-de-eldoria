@@ -1,0 +1,3385 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Crônicas de Eldoria - Criador de Heróis & Aventura 2D</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-wood: #1c1510;
+            --panel-wood: #2a1f18;
+            --border-gold: #c69c53;
+            --parchment: #f4e8d1;
+            --parchment-dark: #e3d1b0;
+            --ink: #2b1d12;
+            --emerald: #1f6f50;
+        }
+
+        body {
+            font-family: 'Plus Jakarta Sans', sans-serif;
+            background-color: var(--bg-wood);
+            color: #f3eadc;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        h1, h2, h3, .font-fantasy {
+            font-family: 'Cinzel', serif;
+        }
+
+        .wood-panel {
+            background: linear-gradient(145deg, #2e221a 0%, #211812 100%);
+            border: 2px solid #594330;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.6), inset 0 1px 0 rgba(255, 224, 178, 0.12);
+        }
+
+        .gold-border {
+            border: 2px solid var(--border-gold);
+            box-shadow: 0 0 15px rgba(198, 156, 83, 0.2);
+        }
+
+        .parchment-box {
+            background: radial-gradient(circle at top left, #f8efe0, #e6d3b3);
+            color: var(--ink);
+            border: 2px solid #b89763;
+            box-shadow: inset 0 0 25px rgba(139, 98, 48, 0.25), 0 8px 20px rgba(0,0,0,0.4);
+        }
+
+        .btn-rpg {
+            background: linear-gradient(180deg, #3c2b1e 0%, #261b12 100%);
+            border: 1px solid #8c6a3f;
+            color: #f4e4c1;
+            transition: all 0.15s ease;
+            box-shadow: 0 3px 0 #140e09;
+        }
+        .btn-rpg:hover {
+            background: linear-gradient(180deg, #4d3727 0%, #332418 100%);
+            border-color: #d4af37;
+            transform: translateY(-1px);
+        }
+        .btn-rpg:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #140e09;
+        }
+        .btn-rpg.active {
+            background: linear-gradient(180deg, #8c6228 0%, #5e4017 100%);
+            border-color: #ffd700;
+            color: #fff;
+            box-shadow: 0 0 12px rgba(212, 175, 55, 0.4);
+        }
+
+        .btn-emerald {
+            background: linear-gradient(180deg, #27855f 0%, #17543b 100%);
+            border: 2px solid #52b788;
+            color: #ffffff;
+            text-shadow: 0 1px 2px rgba(0,0,0,0.6);
+            box-shadow: 0 4px 0 #0d3323, 0 8px 20px rgba(39, 133, 95, 0.35);
+            transition: all 0.15s ease;
+        }
+        .btn-emerald:hover {
+            background: linear-gradient(180deg, #2f9c70 0%, #1d6648 100%);
+            transform: translateY(-2px);
+        }
+        .btn-emerald:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #0d3323;
+        }
+
+        ::-webkit-scrollbar {
+            width: 8px;
+            height: 8px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #1a120d;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #6b5038;
+            border-radius: 4px;
+        }
+        ::-webkit-scrollbar-thumb:hover {
+            background: #9c7654;
+        }
+
+        #gameCanvas {
+            display: block;
+            width: 100%;
+            height: 100%;
+            touch-action: none;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- NOTIFICAÇÃO / TOAST CUSTOMIZADO -->
+    <div id="toastContainer" class="fixed top-4 right-4 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+    <!-- ========================================================= -->
+    <!-- TELA 1: CRIADOR DE PERSONAGEM E LORE                      -->
+    <!-- ========================================================= -->
+    <div id="creatorScreen" class="flex-1 flex flex-col max-w-7xl w-full mx-auto p-3 sm:p-6 gap-4">
+        
+        <!-- Cabeçalho -->
+        <header class="wood-panel rounded-2xl p-4 flex flex-col sm:flex-row items-center justify-between gap-3">
+            <div class="flex items-center gap-3">
+                <div class="w-11 h-11 rounded-xl bg-amber-900/60 border border-amber-400/50 flex items-center justify-center text-2xl shadow-inner">
+                    ⚔️
+                </div>
+                <div>
+                    <h1 class="text-xl sm:text-2xl font-bold text-amber-300 tracking-wide">Crônicas de Eldoria</h1>
+                    <p class="text-xs sm:text-sm text-amber-100/70">Forje seu herói, escreva sua lenda e explore o mundo</p>
+                </div>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2">
+                <button id="btnOpenSaved" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                    <span>📜</span> Heróis Salvos (<span id="savedCount">0</span>)
+                </button>
+                <button id="btnSaveHero" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                    <span>💾</span> Salvar Herói
+                </button>
+            </div>
+        </header>
+
+        <!-- Conteúdo Principal do Criador (3 Colunas em Desktop) -->
+        <main class="grid grid-cols-1 lg:grid-cols-12 gap-4 flex-1">
+            
+            <!-- COLUNA 1: PREVIEW DO PERSONAGEM & IDENTIDADE (4 cols) -->
+            <section class="lg:col-span-4 wood-panel rounded-2xl p-4 flex flex-col justify-between gap-4">
+                <div>
+                    <div class="flex items-center justify-between mb-2">
+                        <span class="text-xs uppercase tracking-wider text-amber-400/90 font-bold">Aparência do Herói</span>
+                        <div class="flex gap-1">
+                            <button id="btnRotateLeft" type="button" class="btn-rpg px-2.5 py-1 rounded-lg text-xs" title="Girar Esquerda">↺</button>
+                            <button id="btnToggleWalk" type="button" class="btn-rpg px-2.5 py-1 rounded-lg text-xs active" title="Alternar Animação">🏃 Animar</button>
+                            <button id="btnTestSwing" type="button" class="btn-rpg px-2.5 py-1 rounded-lg text-xs" title="Testar Ataque">⚔️ Atacar</button>
+                        </div>
+                    </div>
+
+                    <!-- Canvas de Preview Ampliado -->
+                    <div class="relative w-full h-64 sm:h-72 rounded-xl overflow-hidden border-2 border-amber-700/60 bg-gradient-to-b from-[#1e2c24] via-[#26382d] to-[#19241d] shadow-inner flex items-center justify-center">
+                        <canvas id="previewCanvas" class="w-full h-full"></canvas>
+                        <div class="absolute top-2 left-2 pointer-events-none">
+                            <span id="previewRaceBadge" class="bg-black/60 backdrop-blur-sm text-emerald-300 text-xs px-2.5 py-1 rounded-lg border border-emerald-500/30 font-semibold">
+                                🧑 Humano
+                            </span>
+                        </div>
+                        <div class="absolute bottom-2 left-2 right-2 flex justify-between items-center pointer-events-none">
+                            <span id="previewWeaponBadge" class="bg-black/60 backdrop-blur-sm text-amber-200 text-xs px-2.5 py-1 rounded-lg border border-amber-500/30">
+                                🗡️ Espada Longa
+                            </span>
+                            <span id="previewGenderBadge" class="bg-black/60 backdrop-blur-sm text-amber-200 text-xs px-2.5 py-1 rounded-lg border border-amber-500/30">
+                                ♂ Homem
+                            </span>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Nome, Raça e Gênero -->
+                <div class="space-y-3 bg-black/25 p-3.5 rounded-xl border border-amber-900/50">
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-300 mb-1">Nome do Personagem</label>
+                        <input type="text" id="charName" maxlength="24" value="Alistair" placeholder="Digite o nome do herói..."
+                            class="w-full bg-[#16100c] border border-amber-700/60 focus:border-amber-400 rounded-xl px-3 py-2 text-sm text-amber-50 outline-none transition">
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-300 mb-1">Raça / Linhagem</label>
+                        <div id="raceStyles" class="grid grid-cols-3 gap-1.5"></div>
+                    </div>
+
+                    <div>
+                        <label class="block text-xs font-semibold text-amber-300 mb-1">Gênero / Silhueta</label>
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" data-gender="male" class="gender-btn btn-rpg active py-2 px-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+                                <span>♂</span> Homem
+                            </button>
+                            <button type="button" data-gender="female" class="gender-btn btn-rpg py-2 px-3 rounded-xl text-sm font-semibold flex items-center justify-center gap-2">
+                                <span>♀</span> Mulher
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </section>
+
+            <!-- COLUNA 2: CUSTOMIZAÇÃO VISUAL & EQUIPAMENTOS (4 cols) -->
+            <section class="lg:col-span-4 wood-panel rounded-2xl p-4 flex flex-col gap-3.5 overflow-y-auto max-h-[75vh] lg:max-h-none">
+                <h2 class="text-base font-bold text-amber-300 border-b border-amber-800/60 pb-2 flex items-center gap-2">
+                    <span>🎨</span> Customização & Arsenal
+                </h2>
+
+                <!-- Tom de Pele / Pelagem / Escamas -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Tom de Pele / Escamas / Pelagem</label>
+                    <div id="skinPalette" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Estilo de Cabelo -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Estilo de Cabelo / Crina</label>
+                    <div id="hairStyles" class="grid grid-cols-3 gap-1.5"></div>
+                </div>
+
+                <!-- Cor do Cabelo -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Cor do Cabelo</label>
+                    <div id="hairPalette" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Roupas / Armaduras -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Traje / Armadura</label>
+                    <div id="outfitStyles" class="grid grid-cols-2 gap-1.5"></div>
+                </div>
+
+                <!-- Cor Principal da Roupa -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Cor do Traje</label>
+                    <div id="outfitPalette" class="flex flex-wrap gap-2"></div>
+                </div>
+
+                <!-- Armas -->
+                <div>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Arma Principal (Altera o Combate)</label>
+                    <div id="weaponStyles" class="grid grid-cols-1 sm:grid-cols-2 gap-1.5"></div>
+                </div>
+            </section>
+
+            <!-- COLUNA 3: EDITOR DE LORE & INICIAR JOGO (4 cols) -->
+            <section class="lg:col-span-4 wood-panel rounded-2xl p-4 flex flex-col justify-between gap-4">
+                <div class="flex flex-col gap-3 flex-1">
+                    <div class="flex items-center justify-between border-b border-amber-800/60 pb-2">
+                        <h2 class="text-base font-bold text-amber-300 flex items-center gap-2">
+                            <span>📖</span> Pergaminho de Lore
+                        </h2>
+                        <span class="text-xs text-amber-200/60 italic">Escreva a lore de seu personagem.</span>
+                    </div>
+
+                    <!-- Pergaminho Interativo -->
+                    <div class="parchment-box rounded-xl p-3.5 flex flex-col gap-3 flex-1">
+                        <div>
+                            <label class="block text-xs font-bold uppercase tracking-wider text-amber-950/80 mb-1">
+                                Título ou Origem
+                            </label>
+                            <input type="text" id="charTitle" maxlength="40" value="O Andarilho das Cinzas"
+                                placeholder="Ex: A Guardiã do Bosque Antigo"
+                                class="w-full bg-white/60 border border-amber-800/40 focus:border-amber-900 rounded-lg px-3 py-1.5 text-sm font-semibold text-stone-900 placeholder-stone-500 outline-none">
+                        </div>
+
+                        <div class="flex-1 flex flex-col">
+                            <div class="flex justify-between items-center mb-1">
+                                <label class="text-xs font-bold uppercase tracking-wider text-amber-950/80">
+                                    História do Personagem (Lore)
+                                </label>
+                                <span id="loreCharCount" class="text-[11px] font-medium text-amber-950/70">0/600</span>
+                            </div>
+                            <textarea id="charLore" maxlength="600" rows="7"
+                                placeholder="Escreva aqui o passado, motivações, segredos ou juramentos do seu personagem..."
+                                class="w-full flex-1 bg-white/55 border border-amber-800/40 focus:border-amber-900 rounded-lg p-2.5 text-sm leading-relaxed text-stone-900 placeholder-stone-500 outline-none resize-none">Nascido nas fronteiras nebulosas de Valen, aprendeu cedo que aço e coragem valem mais que promessas de reis. Carrega consigo uma antiga relíquia de família e parte rumo às terras de Eldoria em busca da verdade sobre o desaparecimento de sua ordem.</textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Botão Iniciar Jornada -->
+                <button id="btnStartGame" type="button" class="btn-emerald w-full py-3.5 px-6 rounded-2xl font-fantasy text-lg font-bold tracking-wider flex items-center justify-center gap-3 cursor-pointer">
+                    <span>🧭</span> INICIAR AVENTURA EM ELDORIA
+                </button>
+            </section>
+        </main>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DE HERÓIS SALVOS                                    -->
+    <!-- ========================================================= -->
+    <div id="savedModal" class="fixed inset-0 z-40 bg-black/75 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="wood-panel gold-border rounded-2xl max-w-lg w-full p-5 flex flex-col gap-4 max-h-[85vh]">
+            <div class="flex items-center justify-between border-b border-amber-800/60 pb-3">
+                <h3 class="text-lg font-bold text-amber-300">📜 Galeria de Heróis Salvos</h3>
+                <button id="btnCloseSaved" type="button" class="btn-rpg px-3 py-1 rounded-lg text-sm">✕</button>
+            </div>
+            <div id="savedList" class="flex flex-col gap-2.5 overflow-y-auto pr-1 min-h-[120px]">
+                <!-- Preenchido via JS -->
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- TELA 2: JOGO 2D TOP-DOWN (AVENTURA & EXPLORAÇÃO)          -->
+    <!-- ========================================================= -->
+    <div id="gameScreen" class="fixed inset-0 z-30 hidden flex-col bg-[#141d17]">
+        
+        <!-- Canvas Principal do Mundo 2D -->
+        <div class="relative flex-1 w-full h-full overflow-hidden">
+            <canvas id="gameCanvas"></canvas>
+
+            <!-- HUD SUPERIOR ESQUERDA: Status do Herói -->
+            <div class="absolute top-3 left-3 flex items-center gap-3 wood-panel rounded-2xl p-2.5 pr-4 pointer-events-auto max-w-[90vw]">
+                <canvas id="hudPortrait" width="48" height="48" class="w-12 h-12 rounded-xl bg-[#1f2e24] border border-amber-500/50 shrink-0"></canvas>
+                <div class="min-w-0">
+                    <div class="flex items-center gap-2">
+                        <span id="hudName" class="font-fantasy font-bold text-amber-300 text-sm sm:text-base truncate">Alistair</span>
+                        <span id="hudLevel" class="text-[11px] bg-amber-900/80 border border-amber-500/40 text-amber-200 px-1.5 py-0.5 rounded-md font-bold">Nv. 1</span>
+                    </div>
+                    <div id="hudTitle" class="text-[11px] text-amber-100/70 truncate mb-1">O Andarilho das Cinzas</div>
+                    
+                    <!-- Barra de Vida -->
+                    <div class="w-32 sm:w-44 h-3 bg-black/70 rounded-full overflow-hidden border border-stone-600 relative">
+                        <div id="hudHpBar" class="h-full bg-gradient-to-r from-red-600 to-emerald-500 transition-all duration-200" style="width: 100%;"></div>
+                        <span id="hudHpText" class="absolute inset-0 text-[9px] font-bold text-white flex items-center justify-center drop-shadow">100 / 100</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- HUD SUPERIOR DIREITA: Ações Rápidas & Minimapa -->
+            <div class="absolute top-3 right-3 flex flex-col items-end gap-2 pointer-events-auto">
+                <div class="flex flex-wrap justify-end gap-2">
+                    <button id="btnOpenLoreBook" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border-amber-400/70">
+                        <span>📖</span> <span class="hidden sm:inline">Livro de Lore</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[L]</span>
+                    </button>
+                    <button id="btnBackToCreator" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                        <span>✏️</span> <span class="hidden sm:inline">Criador</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[ESC]</span>
+                    </button>
+                </div>
+
+                <!-- Minimapa & Região Atual -->
+                <div class="wood-panel rounded-2xl p-2 flex flex-col items-center gap-1 shadow-xl">
+                    <div id="hudRegionBadge" class="text-[10px] sm:text-xs font-fantasy font-bold text-amber-300 tracking-wide px-2 py-0.5 bg-black/45 rounded-lg border border-amber-700/50 w-full text-center">
+                        🏰 Castelo & Vila Central
+                    </div>
+                    <canvas id="minimapCanvas" width="132" height="132" class="w-28 h-28 sm:w-32 sm:h-32 rounded-xl border border-amber-600/50 bg-[#1e3324]"></canvas>
+                </div>
+            </div>
+
+            <!-- HUD INFERIOR ESQUERDA: Equipamento & Controles -->
+            <div class="hidden md:flex absolute bottom-3 left-3 wood-panel rounded-xl px-3.5 py-2 items-center gap-4 text-xs text-amber-100/85 pointer-events-none">
+                <div class="flex items-center gap-1.5">
+                    <span id="hudWeaponIcon" class="text-base">🗡️</span>
+                    <span id="hudWeaponName" class="font-bold text-amber-300">Espada Longa</span>
+                </div>
+                <span class="text-amber-700">|</span>
+                <div><kbd class="bg-black/50 px-1.5 py-0.5 rounded border border-amber-800">WASD / Setas</kbd> Mover</div>
+                <div><kbd class="bg-black/50 px-1.5 py-0.5 rounded border border-amber-800">Espaço / Clique</kbd> Atacar</div>
+                <div><kbd class="bg-black/50 px-1.5 py-0.5 rounded border border-amber-800">E</kbd> Interagir</div>
+                <div><kbd class="bg-black/50 px-1.5 py-0.5 rounded border border-amber-800">L</kbd> Lore</div>
+                <div><kbd class="bg-black/50 px-1.5 py-0.5 rounded border border-amber-800">ESC</kbd> Criador</div>
+            </div>
+
+            <!-- HUD INFERIOR DIREITA: Estatísticas -->
+            <div class="absolute bottom-3 right-3 wood-panel rounded-xl px-3 py-2 text-xs flex items-center gap-3 pointer-events-none">
+                <div class="flex items-center gap-1 text-amber-300 font-semibold">
+                    <span>🪙</span> <span id="hudGold">0</span>
+                </div>
+                <div class="flex items-center gap-1 text-rose-300 font-semibold">
+                    <span>💀</span> <span id="hudKills">0</span>
+                </div>
+            </div>
+
+            <!-- CAIXA DE DIÁLOGO / INTERAÇÃO NO MUNDO -->
+            <div id="dialogBox" class="hidden absolute bottom-20 left-1/2 -translate-x-1/2 w-[92%] max-w-xl parchment-box rounded-2xl p-4 z-20 transition-all">
+                <div class="flex items-start justify-between gap-2 mb-1">
+                    <h4 id="dialogSpeaker" class="font-fantasy font-bold text-base text-amber-950">Placa da Estrada</h4>
+                    <button id="btnCloseDialog" type="button" class="text-xs font-bold bg-amber-900/15 hover:bg-amber-900/25 px-2 py-0.5 rounded text-amber-950">Fechar</button>
+                </div>
+                <p id="dialogText" class="text-sm text-stone-900 leading-relaxed"></p>
+            </div>
+
+            <!-- CONTROLES TOUCH PARA CELULAR / TABLET -->
+            <div id="mobileControls" class="md:hidden absolute bottom-14 left-3 right-3 flex justify-between items-end pointer-events-none z-10">
+                <div class="grid grid-cols-3 gap-1 w-32 h-32 pointer-events-auto opacity-85">
+                    <div></div>
+                    <button data-dir="up" type="button" class="touch-dir btn-rpg rounded-xl flex items-center justify-center text-lg font-bold">▲</button>
+                    <div></div>
+                    <button data-dir="left" type="button" class="touch-dir btn-rpg rounded-xl flex items-center justify-center text-lg font-bold">◀</button>
+                    <div class="bg-black/30 rounded-xl"></div>
+                    <button data-dir="right" type="button" class="touch-dir btn-rpg rounded-xl flex items-center justify-center text-lg font-bold">▶</button>
+                    <div></div>
+                    <button data-dir="down" type="button" class="touch-dir btn-rpg rounded-xl flex items-center justify-center text-lg font-bold">▼</button>
+                    <div></div>
+                </div>
+
+                <div class="flex flex-col gap-2 pointer-events-auto">
+                    <button id="btnTouchInteract" type="button" class="btn-rpg w-14 h-14 rounded-full flex items-center justify-center text-xl shadow-lg border-amber-400">
+                        💬
+                    </button>
+                    <button id="btnTouchAttack" type="button" class="btn-emerald w-16 h-16 rounded-full flex items-center justify-center text-2xl shadow-lg">
+                        ⚔️
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DO LIVRO DE LORE & CRÔNICAS DENTRO DO JOGO          -->
+    <!-- ========================================================= -->
+    <div id="loreBookModal" class="fixed inset-0 z-40 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-3 sm:p-6">
+        <div class="parchment-box rounded-2xl max-w-2xl w-full p-5 sm:p-6 flex flex-col gap-4 max-h-[90vh] overflow-y-auto relative border-4 border-[#8c6228]">
+            
+            <div class="flex items-start justify-between border-b-2 border-amber-900/25 pb-3">
+                <div class="flex items-center gap-3">
+                    <canvas id="bookPortrait" width="64" height="64" class="w-16 h-16 rounded-xl bg-[#243329] border-2 border-amber-800 shrink-0"></canvas>
+                    <div>
+                        <span class="text-[11px] font-bold uppercase tracking-widest text-amber-800">Registro do Aventureiro</span>
+                        <h3 id="bookName" class="font-fantasy text-xl sm:text-2xl font-extrabold text-stone-900">Alistair</h3>
+                        <p id="bookTitle" class="text-sm font-semibold italic text-amber-900">O Andarilho das Cinzas</p>
+                    </div>
+                </div>
+                <button id="btnCloseLoreBook" type="button" class="bg-amber-900/15 hover:bg-amber-900/30 text-stone-900 font-bold px-3 py-1.5 rounded-xl text-sm transition">
+                    ✕ Fechar
+                </button>
+            </div>
+
+            <!-- Atributos e Equipamento -->
+            <div class="grid grid-cols-2 sm:grid-cols-5 gap-2 bg-amber-900/10 p-3 rounded-xl border border-amber-900/20 text-xs">
+                <div>
+                    <span class="block text-stone-600">Raça</span>
+                    <strong id="bookRace" class="text-stone-900">Humano</strong>
+                </div>
+                <div>
+                    <span class="block text-stone-600">Gênero</span>
+                    <strong id="bookGender" class="text-stone-900">Homem</strong>
+                </div>
+                <div>
+                    <span class="block text-stone-600">Traje</span>
+                    <strong id="bookOutfit" class="text-stone-900">Túnica de Aventureiro</strong>
+                </div>
+                <div>
+                    <span class="block text-stone-600">Arma</span>
+                    <strong id="bookWeapon" class="text-stone-900">Espada Longa</strong>
+                </div>
+                <div class="col-span-2 sm:col-span-1">
+                    <span class="block text-stone-600">Feitos</span>
+                    <strong id="bookStats" class="text-stone-900">0 Abates • 0 Ouro</strong>
+                </div>
+            </div>
+
+            <!-- História Original -->
+            <div>
+                <h4 class="font-fantasy font-bold text-sm uppercase tracking-wider text-amber-950 mb-1.5 flex items-center gap-1.5">
+                    <span>📜</span> Origem & Lenda
+                </h4>
+                <div id="bookLoreText" class="bg-white/50 p-3.5 rounded-xl border border-amber-900/20 text-sm leading-relaxed text-stone-900 whitespace-pre-line">
+                    ...
+                </div>
+            </div>
+
+            <!-- Diário de Viagem -->
+            <div class="flex flex-col gap-2">
+                <h4 class="font-fantasy font-bold text-sm uppercase tracking-wider text-amber-950 flex items-center gap-1.5">
+                    <span>✒️</span> Diário de Crônicas (Anotações da Aventura)
+                </h4>
+                <div id="journalEntries" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1"></div>
+                <div class="flex gap-2 mt-1">
+                    <input type="text" id="newJournalInput" maxlength="160" placeholder="Escreva um novo acontecimento da sua jornada..."
+                        class="flex-1 bg-white/70 border border-amber-900/35 rounded-xl px-3 py-2 text-xs sm:text-sm text-stone-900 placeholder-stone-500 outline-none focus:border-amber-900">
+                    <button id="btnAddJournal" type="button" class="bg-amber-900 hover:bg-amber-800 text-amber-50 font-semibold px-4 py-2 rounded-xl text-xs sm:text-sm transition shrink-0">
+                        Registrar
+                    </button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * ============================================================================
+         * CRÔNICAS DE ELDORIA - MOTOR DE CUSTOMIZAÇÃO, LORE E RPG 2D
+         * ============================================================================
+         */
+
+        // --- 1. CATÁLOGOS DE CUSTOMIZAÇÃO ---
+        const RACES = [
+            { id: 'human', name: 'Humano', icon: '🧑', defaultSkin: 'warm' },
+            { id: 'elf', name: 'Elfo', icon: '🧝', defaultSkin: 'porcelain' },
+            { id: 'orc', name: 'Orc', icon: '👹', defaultSkin: 'orc_green' },
+            { id: 'lizardman', name: 'Homem Lagarto', icon: '🦎', defaultSkin: 'lizard_emerald' },
+            { id: 'werewolf', name: 'Homem Lobo', icon: '🐺', defaultSkin: 'wolf_ash' },
+            { id: 'fairy', name: 'Fada', icon: '🧚', defaultSkin: 'fairy_glow' }
+        ];
+
+        const SKIN_TONES = [
+            { id: 'porcelain', name: 'Porcelana', hex: '#f7d7c4', shadow: '#dfa98e' },
+            { id: 'warm', name: 'Dourado Claro', hex: '#eab996', shadow: '#c98d67' },
+            { id: 'olive', name: 'Oliva', hex: '#d49b72', shadow: '#ad724a' },
+            { id: 'bronze', name: 'Bronze', hex: '#ad7149', shadow: '#854e2b' },
+            { id: 'umber', name: 'Ébano Quente', hex: '#78482c', shadow: '#542e18' },
+            { id: 'deep', name: 'Ébano Profundo', hex: '#4d2c1b', shadow: '#30190e' },
+            { id: 'orc_green', name: 'Verde Orc', hex: '#5f8d4e', shadow: '#3d6131' },
+            { id: 'orc_gray', name: 'Cinza Pedra Orc', hex: '#6d7570', shadow: '#49504b' },
+            { id: 'lizard_emerald', name: 'Escama Esmeralda', hex: '#2a8c68', shadow: '#195e44' },
+            { id: 'lizard_crimson', name: 'Escama Dracônica', hex: '#a63a33', shadow: '#73221d' },
+            { id: 'wolf_ash', name: 'Pelagem Cinza Lobo', hex: '#6e6a68', shadow: '#474342' },
+            { id: 'wolf_timber', name: 'Pelagem Pardo Lobo', hex: '#7d5638', shadow: '#523520' },
+            { id: 'fairy_glow', name: 'Brilho Feérico', hex: '#f7dce8', shadow: '#dba7be' }
+        ];
+
+        const HAIR_STYLES = [
+            { id: 'short', name: 'Curto Clássico' },
+            { id: 'long', name: 'Longo Solto' },
+            { id: 'ponytail', name: 'Rabo de Cavalo' },
+            { id: 'braid', name: 'Trança Real' },
+            { id: 'mohawk', name: 'Moicano Guerreiro' },
+            { id: 'hood', name: 'Capuz / Sem Cabelo' }
+        ];
+
+        const HAIR_COLORS = [
+            { id: 'black', name: 'Preto Corvo', hex: '#1e1b18' },
+            { id: 'brown', name: 'Castanho', hex: '#5c3821' },
+            { id: 'auburn', name: 'Ruivo Cobre', hex: '#9e3b24' },
+            { id: 'blonde', name: 'Loiro Ouro', hex: '#e0b44c' },
+            { id: 'silver', name: 'Prateado Arcano', hex: '#d8dee9' },
+            { id: 'emerald', name: 'Verde Silvestre', hex: '#2a7a53' },
+            { id: 'crimson', name: 'Carmesim', hex: '#8f1d2c' }
+        ];
+
+        const OUTFIT_STYLES = [
+            { id: 'tunic', name: 'Túnica de Aventureiro' },
+            { id: 'knight', name: 'Armadura de Ferro' },
+            { id: 'mage', name: 'Manto Arcano' },
+            { id: 'rogue', name: 'Gibão de Caçador' },
+            { id: 'noble', name: 'Armadura Real' },
+            { id: 'royal_dress', name: 'Vestido Real' },
+            { id: 'elven_dress', name: 'Vestido Élfico / Camponês' },
+            { id: 'arcane_dress', name: 'Vestido de Gala Arcano' }
+        ];
+
+        const OUTFIT_COLORS = [
+            { id: 'forest', name: 'Verde Floresta', main: '#286648', accent: '#c9a24b' },
+            { id: 'royal', name: 'Azul Real', main: '#254b85', accent: '#e0be53' },
+            { id: 'crimson', name: 'Vermelho Carmesim', main: '#8a232b', accent: '#d9b35f' },
+            { id: 'shadow', name: 'Couro Sombrio', main: '#333036', accent: '#9e8c6c' },
+            { id: 'ivory', name: 'Marfim & Ouro', main: '#dfd7c5', accent: '#b88b32' },
+            { id: 'amethyst', name: 'Púrpura Místico', main: '#532d73', accent: '#64dfdf' }
+        ];
+
+        const WEAPON_STYLES = [
+            { id: 'sword', name: 'Espada Longa', icon: '🗡️', type: 'melee', damage: 28, cooldown: 0.35, range: 54, desc: 'Corte amplo e equilibrado' },
+            { id: 'staff', name: 'Cajado Arcano', icon: '🪄', type: 'ranged', damage: 24, cooldown: 0.45, range: 340, desc: 'Dispara esferas de energia' },
+            { id: 'bow', name: 'Arco Élfico', icon: '🏹', type: 'ranged', damage: 22, cooldown: 0.38, range: 420, desc: 'Flechas rápidas à distância' },
+            { id: 'axe', name: 'Machado de Batalha', icon: '🪓', type: 'spin', damage: 38, cooldown: 0.55, range: 58, desc: 'Golpe giratório devastador' },
+            { id: 'daggers', name: 'Adagas Gêmeas', icon: '🔪', type: 'melee', damage: 18, cooldown: 0.20, range: 42, desc: 'Ataques velozes em sequência' }
+        ];
+
+        // --- 2. ESTADO DO PERSONAGEM ATUAL ---
+        let heroConfig = {
+            name: 'Alistair',
+            race: 'human',
+            gender: 'male',
+            skin: 'warm',
+            hairStyle: 'short',
+            hairColor: 'brown',
+            outfit: 'tunic',
+            outfitColor: 'forest',
+            weapon: 'sword',
+            title: 'O Andarilho das Cinzas',
+            lore: 'Nascido nas fronteiras nebulosas de Valen, aprendeu cedo que aço e coragem valem mais que promessas de reis. Carrega consigo uma antiga relíquia de família e parte rumo às terras de Eldoria em busca da verdade sobre o desaparecimento de sua ordem.',
+            journal: [
+                'Cheguei ao coração de Eldoria ao amanhecer. O reino guarda segredos ao norte, sul e oeste.'
+            ]
+        };
+
+        // --- 3. UTILITÁRIOS DE UI ---
+        function showToast(msg, icon = '✨') {
+            const container = document.getElementById('toastContainer');
+            if (!container) return;
+            const el = document.createElement('div');
+            el.className = 'wood-panel gold-border px-4 py-2.5 rounded-xl text-xs sm:text-sm font-semibold text-amber-100 flex items-center gap-2 shadow-xl transition-all duration-300 transform translate-y-0 opacity-100';
+            el.innerHTML = `<span>${icon}</span><span>${msg}</span>`;
+            container.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transform = 'translateY(-10px)';
+                setTimeout(() => el.remove(), 300);
+            }, 2600);
+        }
+
+        // --- 4. RENDERIZADOR DE PERSONAGEM 2D ---
+        function drawHeroSprite(ctx, x, y, scale, config, state = {}) {
+            const {
+                facing = 'down',
+                walkTime = 0,
+                isMoving = false,
+                attackProgress = 0,
+                hurtFlash = 0
+            } = state;
+
+            const race = config.race || 'human';
+            const skin = SKIN_TONES.find(s => s.id === config.skin) || SKIN_TONES[1];
+            const hairCol = HAIR_COLORS.find(h => h.id === config.hairColor) || HAIR_COLORS[1];
+            const outfitCol = OUTFIT_COLORS.find(o => o.id === config.outfitColor) || OUTFIT_COLORS[0];
+            const isFemale = config.gender === 'female';
+            const isDress = config.outfit === 'royal_dress' || config.outfit === 'elven_dress' || config.outfit === 'arcane_dress';
+
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.scale(scale, scale);
+
+            // Sombra no chão
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+            ctx.beginPath();
+            ctx.ellipse(0, 22, race === 'orc' ? 16 : 14, 6, 0, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Oscilação de caminhada (Fada flutua suavemente)
+            const fairyFloat = race === 'fairy' ? Math.sin(walkTime * 4) * 2.5 - 2 : 0;
+            const bob = (isMoving ? Math.abs(Math.sin(walkTime * 10)) * 2.5 : Math.sin(walkTime * 2.5) * 0.8) - fairyFloat;
+            const legSwing = isMoving ? Math.sin(walkTime * 10) * 5 : 0;
+
+            if (hurtFlash > 0) {
+                ctx.filter = 'brightness(2) saturate(0.2)';
+            }
+
+            // --- ELEMENTOS TRASEIROS RACIAIS (ASAS DE FADA / CAUDAS) ---
+            if (race === 'fairy') {
+                const wingFlap = Math.sin(walkTime * 16) * 0.28;
+                ctx.save();
+                ctx.translate(0, -4 - bob);
+                ctx.fillStyle = 'rgba(186, 230, 253, 0.55)';
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.85)';
+                ctx.lineWidth = 1.2;
+
+                // Asa Esquerda
+                ctx.save();
+                ctx.rotate(-0.35 + wingFlap);
+                ctx.beginPath();
+                ctx.ellipse(-14, -6, 13, 7, -0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(-11, 4, 9, 5, 0.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                // Asa Direita
+                ctx.save();
+                ctx.rotate(0.35 - wingFlap);
+                ctx.beginPath();
+                ctx.ellipse(14, -6, 13, 7, 0.3, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.ellipse(11, 4, 9, 5, -0.2, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.stroke();
+                ctx.restore();
+
+                // Brilho mágico da fada
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(-18 + Math.sin(walkTime * 5) * 3, -10 + Math.cos(walkTime * 4) * 3, 1.5, 0, Math.PI * 2);
+                ctx.arc(18 + Math.cos(walkTime * 5) * 3, -6 + Math.sin(walkTime * 4) * 3, 1.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            if ((race === 'lizardman' || race === 'werewolf') && facing !== 'up') {
+                const tailWag = Math.sin(walkTime * (isMoving ? 11 : 3.5)) * 4;
+                ctx.save();
+                ctx.translate(0, 10 - bob);
+                if (race === 'lizardman') {
+                    ctx.fillStyle = skin.hex;
+                    ctx.beginPath();
+                    ctx.moveTo(0, -2);
+                    const tailDir = facing === 'left' ? 1 : (facing === 'right' ? -1 : 1);
+                    ctx.quadraticCurveTo(14 * tailDir, 2 + tailWag, 22 * tailDir, 9 + tailWag);
+                    ctx.quadraticCurveTo(12 * tailDir, 8 + tailWag, 0, 3);
+                    ctx.fill();
+                } else if (race === 'werewolf') {
+                    ctx.fillStyle = skin.shadow;
+                    const tailDir = facing === 'left' ? 1 : (facing === 'right' ? -1 : 1);
+                    ctx.beginPath();
+                    ctx.ellipse(11 * tailDir, 2 + tailWag * 0.5, 8, 4.5, 0.4 * tailDir, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                ctx.restore();
+            }
+
+            // --- CABELO TRASEIRO ---
+            if (facing !== 'up' && (config.hairStyle === 'long' || config.hairStyle === 'braid')) {
+                ctx.fillStyle = hairCol.hex;
+                if (config.hairStyle === 'long') {
+                    ctx.beginPath();
+                    ctx.roundRect(-13, -16 - bob, 26, 26, 8);
+                    ctx.fill();
+                } else if (config.hairStyle === 'braid') {
+                    ctx.beginPath();
+                    ctx.roundRect(-5, -8 - bob, 10, 22, 5);
+                    ctx.fill();
+                }
+            }
+
+            // --- PERNAS E BOTAS ---
+            ctx.fillStyle = (race === 'lizardman' || race === 'werewolf') ? skin.shadow : '#261e1b';
+            const legY = isDress ? 14 : 10;
+            const legH = isDress ? 8 : 12;
+            ctx.beginPath();
+            ctx.roundRect(-8, legY + (facing === 'left' || facing === 'right' ? legSwing * 0.5 : -legSwing * 0.4), 6, legH, 3);
+            ctx.fill();
+            ctx.beginPath();
+            ctx.roundRect(2, legY + (facing === 'left' || facing === 'right' ? -legSwing * 0.5 : legSwing * 0.4), 6, legH, 3);
+            ctx.fill();
+
+            // --- TRONCO / ROUPA / VESTIDOS ---
+            ctx.save();
+            ctx.translate(0, -bob);
+
+            const orcBulk = race === 'orc' ? 3 : 0;
+            const torsoTopW = (isFemale ? 16 : 20) + orcBulk;
+            const torsoBotW = (isFemale ? 18 : 18) + orcBulk;
+
+            if (isDress) {
+                // Corpete do vestido
+                ctx.fillStyle = outfitCol.main;
+                ctx.beginPath();
+                ctx.moveTo(-torsoTopW / 2, -4);
+                ctx.lineTo(torsoTopW / 2, -4);
+                ctx.lineTo(torsoBotW / 2 - 1, 5);
+                ctx.lineTo(-torsoBotW / 2 + 1, 5);
+                ctx.closePath();
+                ctx.fill();
+
+                // Saia fluida animada
+                const skirtSway = isMoving ? Math.sin(walkTime * 10) * 1.5 : 0;
+                const skirtFlare = config.outfit === 'royal_dress' ? 15 : (config.outfit === 'arcane_dress' ? 14 : 12);
+                ctx.fillStyle = outfitCol.main;
+                ctx.beginPath();
+                ctx.moveTo(-torsoBotW / 2 + 1, 4);
+                ctx.lineTo(torsoBotW / 2 - 1, 4);
+                ctx.lineTo(skirtFlare + skirtSway, 18);
+                ctx.lineTo(-skirtFlare + skirtSway, 18);
+                ctx.closePath();
+                ctx.fill();
+
+                if (config.outfit === 'royal_dress') {
+                    ctx.fillStyle = outfitCol.accent;
+                    ctx.beginPath();
+                    ctx.moveTo(-2.5, 4);
+                    ctx.lineTo(2.5, 4);
+                    ctx.lineTo(6 + skirtSway, 18);
+                    ctx.lineTo(-6 + skirtSway, 18);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillRect(-torsoBotW / 2 + 1, 3, torsoBotW - 2, 2.5);
+                } else if (config.outfit === 'elven_dress') {
+                    ctx.fillStyle = 'rgba(255, 255, 255, 0.25)';
+                    ctx.beginPath();
+                    ctx.moveTo(-4, 4);
+                    ctx.lineTo(4, 4);
+                    ctx.lineTo(7 + skirtSway, 17);
+                    ctx.lineTo(-7 + skirtSway, 17);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.strokeStyle = outfitCol.accent;
+                    ctx.lineWidth = 1.2;
+                    ctx.beginPath();
+                    ctx.moveTo(-skirtFlare + skirtSway + 1, 16.5);
+                    ctx.lineTo(skirtFlare + skirtSway - 1, 16.5);
+                    ctx.stroke();
+                } else if (config.outfit === 'arcane_dress') {
+                    ctx.strokeStyle = outfitCol.accent;
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-torsoTopW / 2 + 2, -3, torsoTopW - 4, 6);
+                    ctx.fillStyle = outfitCol.accent;
+                    ctx.beginPath();
+                    ctx.arc(-5 + skirtSway * 0.7, 12, 1.3, 0, Math.PI * 2);
+                    ctx.arc(5 + skirtSway * 0.7, 13, 1.3, 0, Math.PI * 2);
+                    ctx.arc(0 + skirtSway * 0.8, 15, 1.5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            } else {
+                // Trajes regulares
+                ctx.fillStyle = config.outfit === 'knight' ? '#8c96a6' : outfitCol.main;
+                ctx.beginPath();
+                ctx.moveTo(-torsoTopW / 2, -4);
+                ctx.lineTo(torsoTopW / 2, -4);
+                ctx.lineTo(torsoBotW / 2, 13);
+                ctx.lineTo(-torsoBotW / 2, 13);
+                ctx.closePath();
+                ctx.fill();
+
+                if (config.outfit === 'tunic') {
+                    ctx.fillStyle = '#3b2414';
+                    ctx.fillRect(-torsoBotW / 2, 6, torsoBotW, 3.5);
+                    ctx.fillStyle = outfitCol.accent;
+                    ctx.fillRect(-2.5, 5.5, 5, 4.5);
+                } else if (config.outfit === 'knight') {
+                    ctx.fillStyle = outfitCol.main;
+                    ctx.fillRect(-4, -3, 8, 16);
+                    ctx.fillStyle = '#b0bac9';
+                    ctx.beginPath();
+                    ctx.arc(-torsoTopW / 2 - 1, -2, 4.5, 0, Math.PI * 2);
+                    ctx.arc(torsoTopW / 2 + 1, -2, 4.5, 0, Math.PI * 2);
+                    ctx.fill();
+                    ctx.strokeStyle = outfitCol.accent;
+                    ctx.lineWidth = 1.5;
+                    ctx.strokeRect(-torsoTopW / 2 + 1, -3, torsoTopW - 2, 10);
+                } else if (config.outfit === 'mage') {
+                    ctx.fillStyle = outfitCol.main;
+                    ctx.beginPath();
+                    ctx.moveTo(-torsoTopW / 2 - 1, -4);
+                    ctx.lineTo(torsoTopW / 2 + 1, -4);
+                    ctx.lineTo(torsoBotW / 2 + 3, 16);
+                    ctx.lineTo(-torsoBotW / 2 - 3, 16);
+                    ctx.closePath();
+                    ctx.fill();
+                    ctx.fillStyle = outfitCol.accent;
+                    ctx.fillRect(-2, -4, 4, 20);
+                } else if (config.outfit === 'rogue') {
+                    ctx.strokeStyle = '#1f1916';
+                    ctx.lineWidth = 2.5;
+                    ctx.beginPath();
+                    ctx.moveTo(-torsoTopW / 2, -4);
+                    ctx.lineTo(torsoBotW / 2, 11);
+                    ctx.moveTo(torsoTopW / 2, -4);
+                    ctx.lineTo(-torsoBotW / 2, 11);
+                    ctx.stroke();
+                } else if (config.outfit === 'noble') {
+                    ctx.fillStyle = outfitCol.accent;
+                    ctx.beginPath();
+                    ctx.moveTo(-6, -4);
+                    ctx.lineTo(0, 3);
+                    ctx.lineTo(6, -4);
+                    ctx.fill();
+                    ctx.fillRect(-1.5, 4, 3, 3);
+                    ctx.fillRect(-1.5, 9, 3, 3);
+                }
+            }
+
+            // --- ORELHAS RACIAIS ---
+            if (race === 'elf' || race === 'fairy') {
+                ctx.fillStyle = skin.hex;
+                if (facing !== 'right') {
+                    ctx.beginPath();
+                    ctx.moveTo(-10, -15);
+                    ctx.lineTo(-18, -18);
+                    ctx.lineTo(-10, -11);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+                if (facing !== 'left') {
+                    ctx.beginPath();
+                    ctx.moveTo(10, -15);
+                    ctx.lineTo(18, -18);
+                    ctx.lineTo(10, -11);
+                    ctx.closePath();
+                    ctx.fill();
+                }
+            } else if (race === 'orc') {
+                ctx.fillStyle = skin.hex;
+                ctx.beginPath();
+                ctx.moveTo(-11, -15);
+                ctx.lineTo(-15, -16);
+                ctx.lineTo(-11, -11);
+                ctx.moveTo(11, -15);
+                ctx.lineTo(15, -16);
+                ctx.lineTo(11, -11);
+                ctx.fill();
+            } else if (race === 'werewolf') {
+                ctx.fillStyle = skin.hex;
+                ctx.beginPath();
+                ctx.moveTo(-10, -21);
+                ctx.lineTo(-8, -32);
+                ctx.lineTo(-2, -23);
+                ctx.moveTo(10, -21);
+                ctx.lineTo(8, -32);
+                ctx.lineTo(2, -23);
+                ctx.fill();
+                ctx.fillStyle = skin.shadow;
+                ctx.beginPath();
+                ctx.moveTo(-8.5, -22);
+                ctx.lineTo(-7.5, -29);
+                ctx.lineTo(-3.5, -23);
+                ctx.moveTo(8.5, -22);
+                ctx.lineTo(7.5, -29);
+                ctx.lineTo(3.5, -23);
+                ctx.fill();
+            }
+
+            // --- CABEÇA ---
+            ctx.fillStyle = skin.hex;
+            const headW = race === 'orc' ? 24 : 22;
+            ctx.beginPath();
+            ctx.roundRect(-headW / 2, -24, headW, 21, isFemale ? 10 : 8);
+            ctx.fill();
+
+            ctx.fillStyle = skin.shadow;
+            ctx.beginPath();
+            ctx.roundRect(-headW / 2 + 2, -6, headW - 4, 3, 2);
+            ctx.fill();
+
+            // Crista dorsal para Homem Lagarto
+            if (race === 'lizardman') {
+                ctx.fillStyle = outfitCol.accent;
+                ctx.beginPath();
+                ctx.moveTo(-2, -24);
+                ctx.lineTo(0, -29);
+                ctx.lineTo(2, -24);
+                ctx.fill();
+            }
+
+            // --- ROSTO (Olhos, Focinhos e Presas) ---
+            if (facing !== 'up') {
+                const eyeOffsetX = facing === 'left' ? -3 : (facing === 'right' ? 3 : 0);
+
+                ctx.fillStyle = (race === 'lizardman' || race === 'werewolf') ? '#facc15' : (race === 'orc' ? '#fb923c' : '#1a1412');
+                ctx.beginPath();
+                ctx.arc(-4.5 + eyeOffsetX, -14, 2, 0, Math.PI * 2);
+                ctx.arc(4.5 + eyeOffsetX, -14, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = (race === 'lizardman' || race === 'werewolf') ? '#1a1412' : '#ffffff';
+                if (race === 'lizardman') {
+                    ctx.fillRect(-4.8 + eyeOffsetX, -15.5, 0.8, 3);
+                    ctx.fillRect(4.2 + eyeOffsetX, -15.5, 0.8, 3);
+                } else {
+                    ctx.fillRect(-5 + eyeOffsetX, -15, 1.1, 1.1);
+                    ctx.fillRect(4 + eyeOffsetX, -15, 1.1, 1.1);
+                }
+
+                if (race === 'lizardman') {
+                    ctx.fillStyle = skin.shadow;
+                    ctx.beginPath();
+                    ctx.roundRect(-5.5 + eyeOffsetX * 1.2, -11.5, 11, 6.5, 3);
+                    ctx.fill();
+                    ctx.fillStyle = '#111';
+                    ctx.fillRect(-2.5 + eyeOffsetX * 1.2, -10, 1.2, 1.2);
+                    ctx.fillRect(1.5 + eyeOffsetX * 1.2, -10, 1.2, 1.2);
+                } else if (race === 'werewolf') {
+                    ctx.fillStyle = skin.shadow;
+                    ctx.beginPath();
+                    ctx.roundRect(-5 + eyeOffsetX * 1.2, -11.5, 10, 6.5, 4);
+                    ctx.fill();
+                    ctx.fillStyle = '#18181b';
+                    ctx.beginPath();
+                    ctx.arc(eyeOffsetX * 1.3, -10.5, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                } else if (race === 'orc') {
+                    ctx.fillStyle = '#fefce8';
+                    ctx.beginPath();
+                    ctx.moveTo(-6 + eyeOffsetX, -6);
+                    ctx.lineTo(-4.5 + eyeOffsetX, -10);
+                    ctx.lineTo(-3 + eyeOffsetX, -6);
+                    ctx.moveTo(3 + eyeOffsetX, -6);
+                    ctx.lineTo(4.5 + eyeOffsetX, -10);
+                    ctx.lineTo(6 + eyeOffsetX, -6);
+                    ctx.fill();
+                }
+
+                if (isFemale && (race === 'human' || race === 'elf' || race === 'fairy')) {
+                    ctx.fillStyle = 'rgba(225, 110, 110, 0.35)';
+                    ctx.beginPath();
+                    ctx.arc(-6.5 + eyeOffsetX, -10.5, 2.2, 0, Math.PI * 2);
+                    ctx.arc(6.5 + eyeOffsetX, -10.5, 2.2, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // --- CABELO FRONTAL / TOPO ---
+            ctx.fillStyle = hairCol.hex;
+            if (config.hairStyle === 'short') {
+                ctx.beginPath();
+                ctx.roundRect(-headW / 2 - 1, -26, headW + 2, 9, [10, 10, 3, 3]);
+                ctx.fill();
+                if (facing === 'up') {
+                    ctx.fillRect(-headW / 2, -22, headW, 16);
+                }
+            } else if (config.hairStyle === 'long') {
+                ctx.beginPath();
+                ctx.roundRect(-headW / 2 - 1.5, -26, headW + 3, 10, [10, 10, 2, 2]);
+                ctx.fill();
+                if (facing !== 'up') {
+                    ctx.fillRect(-headW / 2 - 1.5, -20, 3.5, 18);
+                    ctx.fillRect(headW / 2 - 2, -20, 3.5, 18);
+                } else {
+                    ctx.roundRect(-headW / 2 - 2, -24, headW + 4, 26, 8);
+                    ctx.fill();
+                }
+            } else if (config.hairStyle === 'ponytail') {
+                ctx.beginPath();
+                ctx.roundRect(-headW / 2 - 1, -26, headW + 2, 9, [10, 10, 3, 3]);
+                ctx.fill();
+                const tailX = facing === 'left' ? 11 : (facing === 'right' ? -15 : 0);
+                ctx.beginPath();
+                ctx.arc(tailX, -19, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (config.hairStyle === 'braid') {
+                ctx.beginPath();
+                ctx.roundRect(-headW / 2 - 1, -26, headW + 2, 10, [10, 10, 4, 4]);
+                ctx.fill();
+                if (facing === 'up') {
+                    ctx.roundRect(-5, -18, 10, 24, 5);
+                    ctx.fill();
+                }
+            } else if (config.hairStyle === 'mohawk') {
+                ctx.beginPath();
+                ctx.roundRect(-4, -31, 8, 13, 4);
+                ctx.fill();
+            } else if (config.hairStyle === 'hood' && race !== 'lizardman' && race !== 'werewolf') {
+                ctx.fillStyle = outfitCol.main;
+                ctx.beginPath();
+                ctx.roundRect(-13, -27, 26, 23, [12, 12, 4, 4]);
+                ctx.fill();
+                if (facing !== 'up') {
+                    ctx.fillStyle = skin.hex;
+                    ctx.beginPath();
+                    ctx.roundRect(-9, -20, 18, 16, 7);
+                    ctx.fill();
+                    const eyeOffsetX = facing === 'left' ? -2 : (facing === 'right' ? 2 : 0);
+                    ctx.fillStyle = '#1a1412';
+                    ctx.beginPath();
+                    ctx.arc(-4 + eyeOffsetX, -13, 1.7, 0, Math.PI * 2);
+                    ctx.arc(4 + eyeOffsetX, -13, 1.7, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+            }
+
+            // --- BRAÇOS E ARMA EQUIPADA ---
+            drawHeroWeaponAndArms(ctx, config.weapon, skin.hex, facing, attackProgress);
+
+            ctx.restore(); // Fim do bob do tronco
+
+            // --- CAUDA TRASEIRA QUANDO DE COSTAS ---
+            if (facing === 'up' && (race === 'lizardman' || race === 'werewolf')) {
+                const tailWag = Math.sin(walkTime * (isMoving ? 11 : 3.5)) * 4;
+                ctx.fillStyle = race === 'lizardman' ? skin.hex : skin.shadow;
+                ctx.beginPath();
+                if (race === 'lizardman') {
+                    ctx.moveTo(-3, 10);
+                    ctx.quadraticCurveTo(tailWag, 20, tailWag * 1.4, 26);
+                    ctx.quadraticCurveTo(tailWag * 0.5, 20, 3, 10);
+                } else {
+                    ctx.ellipse(tailWag * 0.5, 13, 5, 7, 0, 0, Math.PI * 2);
+                }
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        function drawHeroWeaponAndArms(ctx, weaponId, skinHex, facing, attackProgress) {
+            ctx.save();
+
+            let baseAngle = 0;
+            if (facing === 'down') baseAngle = Math.PI * 0.35;
+            if (facing === 'right') baseAngle = 0;
+            if (facing === 'left') baseAngle = Math.PI;
+            if (facing === 'up') baseAngle = -Math.PI * 0.5;
+
+            let swingAngle = baseAngle;
+            if (attackProgress > 0) {
+                if (weaponId === 'axe') {
+                    swingAngle = baseAngle + attackProgress * Math.PI * 2;
+                } else if (weaponId === 'sword' || weaponId === 'daggers') {
+                    swingAngle = baseAngle - 1.1 + Math.sin(attackProgress * Math.PI) * 2.2;
+                } else {
+                    swingAngle = baseAngle - Math.sin(attackProgress * Math.PI) * 0.25;
+                }
+            }
+
+            ctx.fillStyle = skinHex;
+            ctx.beginPath();
+            ctx.arc(-11, 4, 3.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            const handX = facing === 'left' ? -10 : 10;
+            const handY = 4;
+            ctx.translate(handX, handY);
+            ctx.rotate(swingAngle);
+
+            ctx.fillStyle = skinHex;
+            ctx.beginPath();
+            ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
+            ctx.fill();
+
+            if (weaponId === 'sword') {
+                ctx.fillStyle = '#5c3a21';
+                ctx.fillRect(0, -2, 7, 4);
+                ctx.fillStyle = '#d4af37';
+                ctx.fillRect(6, -6, 3, 12);
+                ctx.fillStyle = '#dce4ec';
+                ctx.beginPath();
+                ctx.moveTo(9, -3);
+                ctx.lineTo(28, -2);
+                ctx.lineTo(32, 0);
+                ctx.lineTo(28, 2);
+                ctx.lineTo(9, 3);
+                ctx.closePath();
+                ctx.fill();
+            } else if (weaponId === 'staff') {
+                ctx.fillStyle = '#6e472b';
+                ctx.fillRect(-6, -2, 34, 4);
+                ctx.fillStyle = '#38bdf8';
+                ctx.beginPath();
+                ctx.arc(30, 0, 5.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#e0f2fe';
+                ctx.beginPath();
+                ctx.arc(29, -1.5, 2, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (weaponId === 'bow') {
+                ctx.strokeStyle = '#855834';
+                ctx.lineWidth = 3;
+                ctx.beginPath();
+                ctx.arc(4, 0, 14, -Math.PI * 0.45, Math.PI * 0.45);
+                ctx.stroke();
+                ctx.strokeStyle = '#e5e7eb';
+                ctx.lineWidth = 1;
+                ctx.beginPath();
+                ctx.moveTo(6, -13);
+                ctx.lineTo(attackProgress > 0 ? -2 : 4, 0);
+                ctx.lineTo(6, 13);
+                ctx.stroke();
+            } else if (weaponId === 'axe') {
+                ctx.fillStyle = '#5c3a21';
+                ctx.fillRect(-4, -2, 30, 4);
+                ctx.fillStyle = '#9ca3af';
+                ctx.beginPath();
+                ctx.moveTo(20, -2);
+                ctx.lineTo(27, -11);
+                ctx.quadraticCurveTo(32, 0, 27, 11);
+                ctx.lineTo(20, 2);
+                ctx.closePath();
+                ctx.fill();
+            } else if (weaponId === 'daggers') {
+                ctx.fillStyle = '#333';
+                ctx.fillRect(0, -1.5, 5, 3);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.moveTo(5, -2.5);
+                ctx.lineTo(18, 0);
+                ctx.lineTo(5, 2.5);
+                ctx.closePath();
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        // --- 5. INICIALIZAÇÃO DA TELA DE CRIAÇÃO ---
+        const previewCanvas = document.getElementById('previewCanvas');
+        const previewCtx = previewCanvas.getContext('2d');
+        const directions = ['down', 'right', 'up', 'left'];
+        let previewDirIndex = 0;
+        let previewAnimWalk = true;
+        let previewAttackTimer = 0;
+        let previewClock = 0;
+
+        function initCreatorUI() {
+            // Seletor de Raças
+            const raceContainer = document.getElementById('raceStyles');
+            raceContainer.innerHTML = '';
+            RACES.forEach(r => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.race = r.id;
+                btn.className = `btn-rpg py-1.5 px-2 rounded-xl text-xs font-semibold flex items-center justify-center gap-1 truncate ${heroConfig.race === r.id ? 'active' : ''}`;
+                btn.innerHTML = `<span>${r.icon}</span><span class="truncate">${r.name}</span>`;
+                btn.onclick = () => {
+                    heroConfig.race = r.id;
+                    if (r.defaultSkin) heroConfig.skin = r.defaultSkin;
+                    if ((r.id === 'lizardman' || r.id === 'werewolf') && heroConfig.hairStyle === 'short') {
+                        heroConfig.hairStyle = 'hood';
+                    } else if (r.id !== 'lizardman' && r.id !== 'werewolf' && heroConfig.hairStyle === 'hood') {
+                        heroConfig.hairStyle = 'short';
+                    }
+                    updateSelectorStates();
+                };
+                raceContainer.appendChild(btn);
+            });
+
+            // Paleta de Pele
+            const skinContainer = document.getElementById('skinPalette');
+            skinContainer.innerHTML = '';
+            SKIN_TONES.forEach(s => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = s.name;
+                btn.dataset.skin = s.id;
+                btn.className = `w-8 h-8 rounded-full border-2 transition transform hover:scale-110 ${heroConfig.skin === s.id ? 'border-amber-300 ring-2 ring-amber-400/60 scale-110' : 'border-stone-700'}`;
+                btn.style.backgroundColor = s.hex;
+                btn.onclick = () => {
+                    heroConfig.skin = s.id;
+                    updateSelectorStates();
+                };
+                skinContainer.appendChild(btn);
+            });
+
+            // Estilos de Cabelo
+            const hairStyleContainer = document.getElementById('hairStyles');
+            hairStyleContainer.innerHTML = '';
+            HAIR_STYLES.forEach(h => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.hairStyle = h.id;
+                btn.className = `btn-rpg py-1.5 px-2 rounded-lg text-xs font-medium truncate ${heroConfig.hairStyle === h.id ? 'active' : ''}`;
+                btn.textContent = h.name;
+                btn.onclick = () => {
+                    heroConfig.hairStyle = h.id;
+                    updateSelectorStates();
+                };
+                hairStyleContainer.appendChild(btn);
+            });
+
+            // Cores de Cabelo
+            const hairColContainer = document.getElementById('hairPalette');
+            hairColContainer.innerHTML = '';
+            HAIR_COLORS.forEach(c => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = c.name;
+                btn.dataset.hairColor = c.id;
+                btn.className = `w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${heroConfig.hairColor === c.id ? 'border-amber-300 ring-2 ring-amber-400/60 scale-110' : 'border-stone-700'}`;
+                btn.style.backgroundColor = c.hex;
+                btn.onclick = () => {
+                    heroConfig.hairColor = c.id;
+                    updateSelectorStates();
+                };
+                hairColContainer.appendChild(btn);
+            });
+
+            // Roupas
+            const outfitContainer = document.getElementById('outfitStyles');
+            outfitContainer.innerHTML = '';
+            OUTFIT_STYLES.forEach(o => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.outfit = o.id;
+                btn.className = `btn-rpg py-1.5 px-2.5 rounded-lg text-xs font-medium truncate ${heroConfig.outfit === o.id ? 'active' : ''}`;
+                btn.textContent = o.name;
+                btn.onclick = () => {
+                    heroConfig.outfit = o.id;
+                    updateSelectorStates();
+                };
+                outfitContainer.appendChild(btn);
+            });
+
+            // Cores da Roupa
+            const outfitColContainer = document.getElementById('outfitPalette');
+            outfitColContainer.innerHTML = '';
+            OUTFIT_COLORS.forEach(c => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.title = c.name;
+                btn.dataset.outfitColor = c.id;
+                btn.className = `w-7 h-7 rounded-full border-2 transition transform hover:scale-110 ${heroConfig.outfitColor === c.id ? 'border-amber-300 ring-2 ring-amber-400/60 scale-110' : 'border-stone-700'}`;
+                btn.style.background = `linear-gradient(135deg, ${c.main} 60%, ${c.accent} 60%)`;
+                btn.onclick = () => {
+                    heroConfig.outfitColor = c.id;
+                    updateSelectorStates();
+                };
+                outfitColContainer.appendChild(btn);
+            });
+
+            // Armas
+            const weaponContainer = document.getElementById('weaponStyles');
+            weaponContainer.innerHTML = '';
+            WEAPON_STYLES.forEach(w => {
+                const btn = document.createElement('button');
+                btn.type = 'button';
+                btn.dataset.weapon = w.id;
+                btn.className = `btn-rpg p-2 rounded-xl text-left flex items-center gap-2 ${heroConfig.weapon === w.id ? 'active' : ''}`;
+                btn.innerHTML = `
+                    <span class="text-lg">${w.icon}</span>
+                    <div class="min-w-0">
+                        <div class="text-xs font-bold truncate">${w.name}</div>
+                        <div class="text-[10px] opacity-75 truncate">${w.desc}</div>
+                    </div>
+                `;
+                btn.onclick = () => {
+                    heroConfig.weapon = w.id;
+                    previewAttackTimer = 1.0;
+                    updateSelectorStates();
+                };
+                weaponContainer.appendChild(btn);
+            });
+
+            // Gênero
+            document.querySelectorAll('.gender-btn').forEach(btn => {
+                btn.onclick = () => {
+                    heroConfig.gender = btn.dataset.gender;
+                    updateSelectorStates();
+                };
+            });
+
+            // Controles de Preview
+            document.getElementById('btnRotateLeft').onclick = () => {
+                previewDirIndex = (previewDirIndex + 1) % directions.length;
+            };
+            document.getElementById('btnToggleWalk').onclick = (e) => {
+                previewAnimWalk = !previewAnimWalk;
+                e.currentTarget.classList.toggle('active', previewAnimWalk);
+            };
+            document.getElementById('btnTestSwing').onclick = () => {
+                previewAttackTimer = 1.0;
+            };
+
+            // Inputs de texto
+            const nameInput = document.getElementById('charName');
+            const titleInput = document.getElementById('charTitle');
+            const loreInput = document.getElementById('charLore');
+            const loreCount = document.getElementById('loreCharCount');
+
+            const syncTextInputs = () => {
+                heroConfig.name = nameInput.value.trim() || 'Viajante';
+                heroConfig.title = titleInput.value.trim() || 'Sem Título';
+                heroConfig.lore = loreInput.value;
+                loreCount.textContent = `${loreInput.value.length}/600`;
+            };
+
+            nameInput.addEventListener('input', syncTextInputs);
+            titleInput.addEventListener('input', syncTextInputs);
+            loreInput.addEventListener('input', syncTextInputs);
+            syncTextInputs();
+
+            updateSelectorStates();
+            updateSavedCount();
+        }
+
+        function updateSelectorStates() {
+            document.querySelectorAll('[data-race]').forEach(el => el.classList.toggle('active', el.dataset.race === heroConfig.race));
+
+            document.querySelectorAll('[data-skin]').forEach(el => {
+                const active = el.dataset.skin === heroConfig.skin;
+                el.classList.toggle('border-amber-300', active);
+                el.classList.toggle('ring-2', active);
+                el.classList.toggle('ring-amber-400/60', active);
+                el.classList.toggle('scale-110', active);
+                el.classList.toggle('border-stone-700', !active);
+            });
+
+            document.querySelectorAll('[data-hair-style]').forEach(el => el.classList.toggle('active', el.dataset.hairStyle === heroConfig.hairStyle));
+            
+            document.querySelectorAll('[data-hair-color]').forEach(el => {
+                const active = el.dataset.hairColor === heroConfig.hairColor;
+                el.classList.toggle('border-amber-300', active);
+                el.classList.toggle('ring-2', active);
+                el.classList.toggle('ring-amber-400/60', active);
+                el.classList.toggle('scale-110', active);
+                el.classList.toggle('border-stone-700', !active);
+            });
+
+            document.querySelectorAll('[data-outfit]').forEach(el => el.classList.toggle('active', el.dataset.outfit === heroConfig.outfit));
+            
+            document.querySelectorAll('[data-outfit-color]').forEach(el => {
+                const active = el.dataset.outfitColor === heroConfig.outfitColor;
+                el.classList.toggle('border-amber-300', active);
+                el.classList.toggle('ring-2', active);
+                el.classList.toggle('ring-amber-400/60', active);
+                el.classList.toggle('scale-110', active);
+                el.classList.toggle('border-stone-700', !active);
+            });
+
+            document.querySelectorAll('[data-weapon]').forEach(el => el.classList.toggle('active', el.dataset.weapon === heroConfig.weapon));
+            document.querySelectorAll('.gender-btn').forEach(el => el.classList.toggle('active', el.dataset.gender === heroConfig.gender));
+
+            const rObj = RACES.find(r => r.id === heroConfig.race) || RACES[0];
+            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
+            document.getElementById('previewRaceBadge').textContent = `${rObj.icon} ${rObj.name}`;
+            document.getElementById('previewWeaponBadge').textContent = `${wObj.icon} ${wObj.name}`;
+            document.getElementById('previewGenderBadge').textContent = heroConfig.gender === 'male' ? '♂ Homem' : '♀ Mulher';
+        }
+
+        function renderPreviewLoop(dt) {
+            const creatorEl = document.getElementById('creatorScreen');
+            if (!creatorEl || creatorEl.classList.contains('hidden')) return;
+
+            const rect = previewCanvas.parentElement.getBoundingClientRect();
+            const targetW = Math.max(100, Math.floor(rect.width));
+            const targetH = Math.max(100, Math.floor(rect.height));
+            if (previewCanvas.width !== targetW || previewCanvas.height !== targetH) {
+                previewCanvas.width = targetW;
+                previewCanvas.height = targetH;
+            }
+
+            previewClock += dt;
+            if (previewAttackTimer > 0) {
+                previewAttackTimer = Math.max(0, previewAttackTimer - dt * 2.4);
+            }
+
+            const w = previewCanvas.width;
+            const h = previewCanvas.height;
+            previewCtx.clearRect(0, 0, w, h);
+
+            previewCtx.save();
+            previewCtx.translate(w / 2, h * 0.68);
+            previewCtx.strokeStyle = 'rgba(212, 175, 55, 0.35)';
+            previewCtx.lineWidth = 2;
+            previewCtx.beginPath();
+            previewCtx.ellipse(0, 42, 68, 22, 0, 0, Math.PI * 2);
+            previewCtx.stroke();
+            previewCtx.beginPath();
+            previewCtx.ellipse(0, 42, 52, 16, 0, 0, Math.PI * 2);
+            previewCtx.stroke();
+
+            drawHeroSprite(previewCtx, 0, 0, 3.2, heroConfig, {
+                facing: directions[previewDirIndex],
+                walkTime: previewClock,
+                isMoving: previewAnimWalk,
+                attackProgress: previewAttackTimer > 0 ? 1 - previewAttackTimer : 0
+            });
+            previewCtx.restore();
+        }
+
+        // --- 6. PERSISTÊNCIA LOCAL (SALVAR / CARREGAR HERÓIS) ---
+        const STORAGE_KEY = 'eldoria_saved_heroes_v1';
+
+        function getSavedHeroes() {
+            try {
+                return JSON.parse(localStorage.getItem(STORAGE_KEY)) || [];
+            } catch (e) {
+                return [];
+            }
+        }
+
+        function updateSavedCount() {
+            document.getElementById('savedCount').textContent = getSavedHeroes().length;
+        }
+
+        document.getElementById('btnSaveHero').onclick = () => {
+            const list = getSavedHeroes();
+            const copy = JSON.parse(JSON.stringify(heroConfig));
+            copy.savedAt = new Date().toLocaleDateString('pt-BR');
+            const existingIdx = list.findIndex(item => item.name.toLowerCase() === copy.name.toLowerCase());
+            if (existingIdx >= 0) {
+                list[existingIdx] = copy;
+            } else {
+                list.unshift(copy);
+            }
+            try {
+                localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+            } catch (e) {}
+            updateSavedCount();
+            showToast(`Herói "${copy.name}" salvo no pergaminho!`, '💾');
+        };
+
+        document.getElementById('btnOpenSaved').onclick = () => {
+            const modal = document.getElementById('savedModal');
+            const listEl = document.getElementById('savedList');
+            const list = getSavedHeroes();
+            listEl.innerHTML = '';
+
+            if (list.length === 0) {
+                listEl.innerHTML = `<p class="text-sm text-amber-200/60 text-center py-8">Nenhum herói salvo ainda. Crie seu personagem e clique em "Salvar Herói".</p>`;
+            } else {
+                list.forEach((hero, idx) => {
+                    const row = document.createElement('div');
+                    row.className = 'bg-black/35 border border-amber-800/50 rounded-xl p-3 flex items-center justify-between gap-3';
+                    const wObj = WEAPON_STYLES.find(w => w.id === hero.weapon) || WEAPON_STYLES[0];
+                    const rObj = RACES.find(r => r.id === (hero.race || 'human')) || RACES[0];
+                    row.innerHTML = `
+                        <div class="min-w-0">
+                            <div class="font-fantasy font-bold text-amber-300 text-sm truncate">${hero.name} <span class="text-xs font-sans text-emerald-300">• ${rObj.icon} ${rObj.name}</span> <span class="text-xs font-sans text-amber-100/60">(${hero.gender === 'male' ? '♂' : '♀'})</span></div>
+                            <div class="text-xs text-amber-100/75 truncate">${hero.title} • ${wObj.icon} ${wObj.name}</div>
+                        </div>
+                        <div class="flex gap-1.5 shrink-0">
+                            <button type="button" class="load-btn btn-emerald px-3 py-1.5 rounded-lg text-xs font-bold">Carregar</button>
+                            <button type="button" class="del-btn btn-rpg px-2.5 py-1.5 rounded-lg text-xs text-rose-300">🗑️</button>
+                        </div>
+                    `;
+                    row.querySelector('.load-btn').onclick = () => {
+                        heroConfig = JSON.parse(JSON.stringify(hero));
+                        if (!heroConfig.race) heroConfig.race = 'human';
+                        if (!heroConfig.journal) heroConfig.journal = [];
+                        document.getElementById('charName').value = heroConfig.name;
+                        document.getElementById('charTitle').value = heroConfig.title;
+                        document.getElementById('charLore').value = heroConfig.lore;
+                        document.getElementById('loreCharCount').textContent = `${heroConfig.lore.length}/600`;
+                        updateSelectorStates();
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                        showToast(`Herói "${heroConfig.name}" carregado!`, '📜');
+                    };
+                    row.querySelector('.del-btn').onclick = () => {
+                        list.splice(idx, 1);
+                        try {
+                            localStorage.setItem(STORAGE_KEY, JSON.stringify(list));
+                        } catch (e) {}
+                        updateSavedCount();
+                        document.getElementById('btnOpenSaved').click();
+                    };
+                    listEl.appendChild(row);
+                });
+            }
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        };
+
+        document.getElementById('btnCloseSaved').onclick = () => {
+            const modal = document.getElementById('savedModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        // ============================================================================
+        // 7. MOTOR DO JOGO 2D TOP-DOWN (EXPLORAÇÃO, COMBATE & INTERAÇÕES)
+        // ============================================================================
+        const gameCanvas = document.getElementById('gameCanvas');
+        const gCtx = gameCanvas.getContext('2d');
+
+        const WORLD_SIZE = 2400;
+        let gameActive = false;
+
+        const player = {
+            x: 1200,
+            y: 1250,
+            speed: 215,
+            hp: 100,
+            maxHp: 100,
+            xp: 0,
+            level: 1,
+            gold: 0,
+            kills: 0,
+            facing: 'down',
+            walkTime: 0,
+            isMoving: false,
+            attackCooldown: 0,
+            attackAnim: 0,
+            hurtTimer: 0,
+            invulnTimer: 0
+        };
+
+        const camera = { x: 0, y: 0 };
+        const keys = {};
+        let projectiles = [];
+        let enemyProjectiles = [];
+        let enemies = [];
+        let friendlyNpcs = [];
+        let particles = [];
+        let floatingTexts = [];
+        let worldObjects = [];
+        let decorTiles = [];
+
+        function getRegionAt(x, y) {
+            if (y < 540) return { id: 'north', name: '🔥 Covil do Dragão (Norte)' };
+            if (x < 680 && y >= 540 && y <= 1780) return { id: 'west', name: '🌑 Floresta Sombria (Oeste)' };
+            if (y > 1750 && x < 1200) return { id: 'south_orc', name: '🪓 Vila dos Orcs (Sul)' };
+            if (y > 1750 && x >= 1200) return { id: 'south_fairy', name: '🌸 Campo das Fadas (Sul)' };
+            if (Math.hypot(x - 1200, y - 1150) < 480) return { id: 'center', name: '🏰 Castelo & Vila Central' };
+            return { id: 'fields', name: '🌿 Campos de Eldoria' };
+        }
+
+        function buildWorld() {
+            worldObjects = [];
+            enemies = [];
+            friendlyNpcs = [];
+            projectiles = [];
+            enemyProjectiles = [];
+            particles = [];
+            floatingTexts = [];
+            decorTiles = [];
+
+            // Texturas naturais pelo mapa respeitando cada bioma
+            for (let i = 0; i < 360; i++) {
+                const dx = 70 + Math.random() * (WORLD_SIZE - 140);
+                const dy = 70 + Math.random() * (WORLD_SIZE - 140);
+                const reg = getRegionAt(dx, dy).id;
+
+                if (reg === 'north') {
+                    decorTiles.push({ x: dx, y: dy, type: Math.random() < 0.6 ? 'ember' : 'pebble', color: '#f97316' });
+                } else if (reg === 'south_fairy') {
+                    const flowerColors = ['#f472b6', '#facc15', '#c084fc', '#38bdf8', '#fb7185', '#ffffff'];
+                    decorTiles.push({
+                        x: dx,
+                        y: dy,
+                        type: Math.random() < 0.8 ? 'fairy_flower' : 'mushroom',
+                        color: flowerColors[Math.floor(Math.random() * flowerColors.length)]
+                    });
+                } else if (reg === 'west') {
+                    decorTiles.push({ x: dx, y: dy, type: 'dark_grass', color: '#1e1b4b' });
+                } else {
+                    decorTiles.push({
+                        x: dx,
+                        y: dy,
+                        type: Math.random() < 0.55 ? 'grass' : (Math.random() < 0.7 ? 'flower' : 'pebble'),
+                        color: Math.random() < 0.5 ? '#facc15' : '#f472b6'
+                    });
+                }
+            }
+
+            // Extra de flores vibrantes no Campo das Fadas (Sul-Leste: ao redor de x: 1620, y: 2100)
+            const fairyFlowerPalette = ['#f472b6', '#fde047', '#e879f9', '#7dd3fc', '#fda4af', '#fef08a'];
+            for (let i = 0; i < 180; i++) {
+                decorTiles.push({
+                    x: 1240 + Math.random() * 1040,
+                    y: 1780 + Math.random() * 520,
+                    type: Math.random() < 0.86 ? 'fairy_flower' : 'mushroom',
+                    color: fairyFlowerPalette[Math.floor(Math.random() * fairyFlowerPalette.length)]
+                });
+            }
+
+            // =========================================================================
+            // 1. CENTRO DO MAPA (x: 1200, y: 1200): CASTELO, VILA COM TENDAS & PESSOAS
+            // =========================================================================
+            worldObjects.push({
+                type: 'castle',
+                x: 1200,
+                y: 940,
+                width: 260,
+                height: 130,
+                radius: 85,
+                solid: true,
+                title: 'Portões do Castelo de Eldoria',
+                message: 'As imponentes muralhas de pedra branca protegem o coração do reino. Os guardas saúdam sua passagem com respeito.'
+            });
+
+            worldObjects.push({
+                type: 'well',
+                x: 1200,
+                y: 1200,
+                radius: 22,
+                solid: true,
+                title: 'Poço da Praça Central',
+                message: 'Água cristalina e fresca da nascente real. Você bebe um gole e sente suas forças renovadas! (Vida restaurada).'
+            });
+
+            worldObjects.push({
+                type: 'campfire',
+                x: 1090,
+                y: 1230,
+                radius: 20,
+                solid: true,
+                title: 'Fogueira da Vila',
+                message: 'O calor da fogueira restaura suas energias! (Sua vida foi completamente recuperada).'
+            });
+
+            worldObjects.push({
+                type: 'sign',
+                x: 1280,
+                y: 1245,
+                radius: 16,
+                solid: true,
+                title: 'Mapa das Terras de Eldoria',
+                message: '⬆️ Norte: Pico Ardente do Dragão • ⬇️ Sul-Oeste: Vila dos Orcs • ⬇️ Sul-Leste: Campo Florido das Fadas • ⬅️ Oeste: Floresta Sombria do Homem Lobo.'
+            });
+
+            const villageTents = [
+                { x: 965, y: 1090, color: '#2563eb', stripe: '#facc15', title: 'Tenda do Ferreiro', msg: 'Bigornas ressoam aqui dia e noite forjando lâminas para os defensores de Eldoria.' },
+                { x: 1435, y: 1090, color: '#dc2626', stripe: '#fef08a', title: 'Tenda de Especiarias', msg: 'Ervas aromáticas, poções de viagem e tecidos finos vindos de terras distantes.' },
+                { x: 965, y: 1310, color: '#16a34a', stripe: '#fde047', title: 'Tenda do Boticário', msg: 'Frascos brilhantes e unguentos curativos repousam sobre o balcão de madeira.' },
+                { x: 1435, y: 1310, color: '#9333ea', stripe: '#e9d5ff', title: 'Tenda da Tecelã', msg: 'Vestidos de gala, mantos arcanos e capas bordadas a fio de ouro.' }
+            ];
+            villageTents.forEach(t => {
+                worldObjects.push({
+                    type: 'village_tent',
+                    x: t.x,
+                    y: t.y,
+                    radius: 32,
+                    solid: true,
+                    color: t.color,
+                    stripe: t.stripe,
+                    title: t.title,
+                    message: t.msg
+                });
+            });
+
+            const villagersData = [
+                { name: 'Ancião Orin', homeX: 1255, homeY: 1185, race: 'human', gender: 'male', skin: 'warm', hairStyle: 'short', hairColor: 'silver', outfit: 'mage', outfitColor: 'royal',
+                  dialog: `Bem-vindo ao coração de Eldoria, ${heroConfig.name}! Nosso castelo precisa de heróis corajosos contra o Dragão ao Norte e o Homem Lobo Sombrio a Oeste.` },
+                { name: 'Guarda Real Elena', homeX: 1115, homeY: 1055, race: 'human', gender: 'female', skin: 'porcelain', hairStyle: 'ponytail', hairColor: 'blonde', outfit: 'knight', outfitColor: 'royal',
+                  dialog: 'Mantenho vigilância nos portões do castelo. Se precisar descansar, beba água do poço central!' },
+                { name: 'Mercadora Lyra', homeX: 1390, homeY: 1145, race: 'elf', gender: 'female', skin: 'porcelain', hairStyle: 'long', hairColor: 'auburn', outfit: 'elven_dress', outfitColor: 'forest',
+                  dialog: 'Minhas irmãs fadas vivem no campo florido ao sudeste. Elas adoram visitantes gentis!' },
+                { name: 'Ferreiro Borin', homeX: 1015, homeY: 1140, race: 'human', gender: 'male', skin: 'bronze', hairStyle: 'short', hairColor: 'black', outfit: 'tunic', outfitColor: 'shadow',
+                  dialog: 'Sua arma parece bem equilibrada! Tenha cuidado se seguir rumo à vila dos Orcs no sul.' },
+                { name: 'Dama Clarisse', homeX: 1385, homeY: 1285, race: 'human', gender: 'female', skin: 'olive', hairStyle: 'braid', hairColor: 'brown', outfit: 'royal_dress', outfitColor: 'crimson',
+                  dialog: 'Que dia lindo na praça! É bom ver alguém com tanta presença caminhando pela vila.' },
+                { name: 'Bardo Finn', homeX: 1035, homeY: 1285, race: 'elf', gender: 'male', skin: 'warm', hairStyle: 'long', hairColor: 'blonde', outfit: 'noble', outfitColor: 'amethyst',
+                  dialog: `Já estou compondo uma balada sobre "${heroConfig.title}"! Não esqueça de registrar seus feitos no Livro de Lore [L].` }
+            ];
+            villagersData.forEach(v => {
+                friendlyNpcs.push({
+                    ...v,
+                    x: v.homeX,
+                    y: v.homeY,
+                    facing: 'down',
+                    walkTime: Math.random() * 5,
+                    moveTimer: 1 + Math.random() * 3,
+                    dirX: 0,
+                    dirY: 0,
+                    isMoving: false
+                });
+            });
+
+            // =========================================================================
+            // 2. EXTREMIDADE NORTE (x: 1200, y: 260): COVIL DO DRAGÃO
+            // =========================================================================
+            const northPillars = [
+                { x: 980, y: 240 }, { x: 1420, y: 240 },
+                { x: 880, y: 390 }, { x: 1520, y: 390 }
+            ];
+            northPillars.forEach(p => {
+                worldObjects.push({ type: 'burnt_pillar', x: p.x, y: p.y, radius: 22, solid: true });
+            });
+
+            enemies.push({
+                kind: 'dragon',
+                name: 'Ignis, o Dragão Ancestral',
+                x: 1200,
+                y: 260,
+                homeX: 1200,
+                homeY: 260,
+                hp: 420,
+                maxHp: 420,
+                speed: 95,
+                damage: 26,
+                color: '#dc2626',
+                radius: 46,
+                aggroRange: 420,
+                xp: 250,
+                gold: 150,
+                hurtTimer: 0,
+                aiTimer: 0,
+                attackCooldown: 1.5,
+                dirX: 0,
+                dirY: 0,
+                isBoss: true
+            });
+
+            // =========================================================================
+            // 3A. EXTREMIDADE SUL-OESTE (x: 780, y: 2100): VILA DE ORCS HOSTIS
+            // =========================================================================
+            const orcTents = [
+                { x: 580, y: 1980 },
+                { x: 960, y: 1960 },
+                { x: 640, y: 2210 },
+                { x: 980, y: 2190 }
+            ];
+            orcTents.forEach(ot => {
+                worldObjects.push({
+                    type: 'orc_tent',
+                    x: ot.x,
+                    y: ot.y,
+                    radius: 34,
+                    solid: true,
+                    title: 'Tenda de Guerra Orc',
+                    message: 'Feita de couros grossos e presas de feras. Cheira a fumaça e ferro.'
+                });
+            });
+
+            worldObjects.push({
+                type: 'campfire',
+                x: 780,
+                y: 2080,
+                radius: 20,
+                solid: true,
+                title: 'Fogueira de Guerra Orc',
+                message: 'Chamas altas crepitam no centro do acampamento orc.'
+            });
+
+            const orcSpawns = [
+                { x: 680, y: 2020, name: 'Guerreiro Orc', hp: 95, dmg: 18, spd: 115, isChief: false },
+                { x: 870, y: 2030, name: 'Bruto Orc', hp: 110, dmg: 20, spd: 108, isChief: false },
+                { x: 710, y: 2150, name: 'Batedor Orc', hp: 85, dmg: 16, spd: 130, isChief: false },
+                { x: 890, y: 2140, name: 'Guerreiro Orc', hp: 95, dmg: 18, spd: 115, isChief: false },
+                { x: 780, y: 2220, name: 'Grommash, Chefe Orc', hp: 210, dmg: 25, spd: 122, isChief: true }
+            ];
+            orcSpawns.forEach(o => {
+                enemies.push({
+                    kind: 'orc_warrior',
+                    name: o.name,
+                    x: o.x,
+                    y: o.y,
+                    homeX: o.x,
+                    homeY: o.y,
+                    hp: o.hp,
+                    maxHp: o.hp,
+                    speed: o.spd,
+                    damage: o.dmg,
+                    color: '#4d7c0f',
+                    radius: o.isChief ? 24 : 19,
+                    aggroRange: 290,
+                    xp: o.isChief ? 120 : 45,
+                    gold: o.isChief ? 65 : 20,
+                    hurtTimer: 0,
+                    aiTimer: Math.random() * 2,
+                    dirX: 0,
+                    dirY: 0,
+                    isBoss: o.isChief
+                });
+            });
+
+            // =========================================================================
+            // 3B. EXTREMIDADE SUL-LESTE (x: 1620, y: 2100): CAMPO FLORIDO DAS FADAS
+            // =========================================================================
+            const fairyTents = [
+                { x: 1460, y: 1970, color: '#f472b6', accent: '#fef08a' },
+                { x: 1800, y: 1950, color: '#c084fc', accent: '#bae6fd' },
+                { x: 1520, y: 2200, color: '#38bdf8', accent: '#fbcfe8' },
+                { x: 1860, y: 2180, color: '#fb7185', accent: '#fde047' }
+            ];
+            fairyTents.forEach(ft => {
+                worldObjects.push({
+                    type: 'fairy_tent',
+                    x: ft.x,
+                    y: ft.y,
+                    radius: 30,
+                    solid: true,
+                    color: ft.color,
+                    accent: ft.accent,
+                    title: 'Pavilhão Floral das Fadas',
+                    message: 'Uma tenda delicada tecida com pétalas gigantes, seda lunar e cipós floridos. Uma aura mágica cura suas feridas!'
+                });
+            });
+
+            const fairiesData = [
+                { name: 'Fada Aurora', homeX: 1550, homeY: 2040, race: 'fairy', gender: 'female', skin: 'fairy_glow', hairStyle: 'long', hairColor: 'blonde', outfit: 'arcane_dress', outfitColor: 'amethyst',
+                  dialog: 'Bem-vindo ao Campo Florido! Nossas pétalas encantadas restauram a paz e a energia dos viajantes.' },
+                { name: 'Fada Sylvie', homeX: 1730, homeY: 2030, race: 'fairy', gender: 'female', skin: 'porcelain', hairStyle: 'ponytail', hairColor: 'emerald', outfit: 'elven_dress', outfitColor: 'ivory',
+                  dialog: 'Cuidado com os Orcs ao oeste daqui! Eles são barulhentos e não gostam de visitantes.' },
+                { name: 'Fada Lúmen', homeX: 1620, homeY: 2140, race: 'fairy', gender: 'male', skin: 'fairy_glow', hairStyle: 'short', hairColor: 'silver', outfit: 'noble', outfitColor: 'royal',
+                  dialog: 'Que alegria ver um aventureiro admirando nossas flores! Sinta-se em casa em nossas tendas.' },
+                { name: 'Fada Cristal', homeX: 1790, homeY: 2120, race: 'fairy', gender: 'female', skin: 'fairy_glow', hairStyle: 'braid', hairColor: 'auburn', outfit: 'royal_dress', outfitColor: 'ivory',
+                  dialog: 'Se você derrotar o Dragão ao Norte, todo o reino de Eldoria cantará seu nome!' }
+            ];
+            fairiesData.forEach(f => {
+                friendlyNpcs.push({
+                    ...f,
+                    x: f.homeX,
+                    y: f.homeY,
+                    facing: 'down',
+                    walkTime: Math.random() * 5,
+                    moveTimer: 1 + Math.random() * 2,
+                    dirX: 0,
+                    dirY: 0,
+                    isMoving: true,
+                    healsPlayer: true
+                });
+            });
+
+            // =========================================================================
+            // 4. EXTREMIDADE OESTE (x: 260, y: 1200): FLORESTA SOMBRIA & HOMEM LOBO
+            // =========================================================================
+            for (let i = 0; i < 65; i++) {
+                const wx = 90 + Math.random() * 520;
+                const wy = 600 + Math.random() * 1120;
+                if (Math.hypot(wx - 260, wy - 1200) < 135) continue;
+                worldObjects.push({
+                    type: 'dark_tree',
+                    x: wx,
+                    y: wy,
+                    radius: 25,
+                    solid: true
+                });
+            }
+
+            enemies.push({
+                kind: 'evil_werewolf',
+                name: 'Fenrir, o Homem Lobo Sombrio',
+                x: 260,
+                y: 1200,
+                homeX: 260,
+                homeY: 1200,
+                hp: 260,
+                maxHp: 260,
+                speed: 175,
+                damage: 24,
+                color: '#27272a',
+                radius: 25,
+                aggroRange: 250,
+                xp: 160,
+                gold: 95,
+                hurtTimer: 0,
+                aiTimer: 0,
+                dashCooldown: 2.0,
+                dirX: 0,
+                dirY: 0,
+                isBoss: true
+            });
+
+            // =========================================================================
+            // 5. BAÚS DE TESOURO & NATUREZA INTERMEDIÁRIA
+            // =========================================================================
+            const chestCoords = [
+                { x: 1580, y: 520, gold: 45, msg: 'Você encontrou um baú esquecido perto das montanhas do norte! +45 ouro.' },
+                { x: 1960, y: 1350, gold: 40, msg: 'Um baú escondido entre os carvalhos do leste! +40 ouro.' },
+                { x: 2050, y: 2210, gold: 55, msg: 'Presente encantado escondido entre as flores gigantes das fadas! +55 ouro.' },
+                { x: 160, y: 1480, gold: 65, msg: 'Baú antigo coberto de musgo na Floresta Sombria! +65 ouro.' }
+            ];
+            chestCoords.forEach(c => {
+                worldObjects.push({
+                    type: 'chest',
+                    x: c.x,
+                    y: c.y,
+                    radius: 18,
+                    solid: true,
+                    opened: false,
+                    gold: c.gold,
+                    title: 'Baú do Tesouro',
+                    message: c.msg
+                });
+            });
+
+            for (let i = 0; i < 65; i++) {
+                const tx = 120 + Math.random() * (WORLD_SIZE - 240);
+                const ty = 120 + Math.random() * (WORLD_SIZE - 240);
+                const reg = getRegionAt(tx, ty).id;
+                if (reg !== 'fields') continue;
+                if (Math.hypot(tx - 1200, ty - 1200) < 460) continue;
+
+                const isRock = Math.random() < 0.25;
+                worldObjects.push({
+                    type: isRock ? 'rock' : 'tree',
+                    x: tx,
+                    y: ty,
+                    radius: isRock ? 20 : 24,
+                    solid: true
+                });
+            }
+
+            spawnEnemyWave(10);
+        }
+
+        function spawnEnemyWave(count) {
+            const types = [
+                { kind: 'slime', name: 'Slime Esmeralda', hp: 45, speed: 75, damage: 10, color: '#22c55e', radius: 16, aggroRange: 250, xp: 20, gold: 8 },
+                { kind: 'skeleton', name: 'Esqueleto Errante', hp: 65, speed: 105, damage: 15, color: '#e2e8f0', radius: 17, aggroRange: 260, xp: 35, gold: 14 }
+            ];
+
+            for (let i = 0; i < count; i++) {
+                let ex, ey, attempts = 0;
+                do {
+                    ex = 200 + Math.random() * (WORLD_SIZE - 400);
+                    ey = 560 + Math.random() * (WORLD_SIZE - 780);
+                    attempts++;
+                } while (
+                    attempts < 25 &&
+                    (Math.hypot(ex - player.x, ey - player.y) < 350 ||
+                     Math.hypot(ex - 1200, ey - 1150) < 480 ||
+                     getRegionAt(ex, ey).id === 'south_fairy')
+                );
+
+                const tpl = types[Math.floor(Math.random() * types.length)];
+                enemies.push({
+                    ...tpl,
+                    x: ex,
+                    y: ey,
+                    homeX: ex,
+                    homeY: ey,
+                    maxHp: tpl.hp,
+                    hurtTimer: 0,
+                    aiTimer: Math.random() * 2,
+                    dirX: 0,
+                    dirY: 0
+                });
+            }
+        }
+
+        // --- INICIAR O MODO JOGO ---
+        function startAdventure() {
+            heroConfig.name = document.getElementById('charName').value.trim() || 'Alistair';
+            heroConfig.title = document.getElementById('charTitle').value.trim() || 'O Andarilho';
+            heroConfig.lore = document.getElementById('charLore').value.trim() || 'Um viajante em busca de seu destino nas terras de Eldoria.';
+
+            player.x = 1200;
+            player.y = 1250;
+            player.hp = 100;
+            player.maxHp = 100;
+            player.level = 1;
+            player.xp = 0;
+            player.gold = 0;
+            player.kills = 0;
+            player.facing = 'down';
+
+            buildWorld();
+            updateGameHUD();
+            renderPortraits();
+
+            document.getElementById('creatorScreen').classList.add('hidden');
+            const gScreen = document.getElementById('gameScreen');
+            gScreen.classList.remove('hidden');
+            gScreen.classList.add('flex');
+            gameActive = true;
+            resizeGameCanvas();
+            showToast(`Bem-vindo a Eldoria, ${heroConfig.name}!`, '⚔️');
+        }
+
+        function returnToCreator() {
+            gameActive = false;
+            document.getElementById('dialogBox').classList.add('hidden');
+            document.getElementById('loreBookModal').classList.add('hidden');
+            document.getElementById('loreBookModal').classList.remove('flex');
+            document.getElementById('gameScreen').classList.add('hidden');
+            document.getElementById('gameScreen').classList.remove('flex');
+            document.getElementById('creatorScreen').classList.remove('hidden');
+        }
+
+        document.getElementById('btnStartGame').onclick = startAdventure;
+        document.getElementById('btnBackToCreator').onclick = returnToCreator;
+
+        function resizeGameCanvas() {
+            if (!gameActive) return;
+            const rect = gameCanvas.parentElement.getBoundingClientRect();
+            gameCanvas.width = Math.max(300, Math.floor(rect.width));
+            gameCanvas.height = Math.max(300, Math.floor(rect.height));
+        }
+        window.addEventListener('resize', resizeGameCanvas);
+
+        function renderPortraits() {
+            ['hudPortrait', 'bookPortrait'].forEach(id => {
+                const c = document.getElementById(id);
+                if (!c) return;
+                const ctx = c.getContext('2d');
+                ctx.clearRect(0, 0, c.width, c.height);
+                drawHeroSprite(ctx, c.width / 2, c.height * 0.65, c.width / 34, heroConfig, { facing: 'down' });
+            });
+        }
+
+        function updateGameHUD() {
+            document.getElementById('hudName').textContent = heroConfig.name;
+            document.getElementById('hudLevel').textContent = `Nv. ${player.level}`;
+            document.getElementById('hudTitle').textContent = heroConfig.title;
+            const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+            document.getElementById('hudHpBar').style.width = `${hpPct}%`;
+            document.getElementById('hudHpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+
+            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
+            document.getElementById('hudWeaponIcon').textContent = wObj.icon;
+            document.getElementById('hudWeaponName').textContent = wObj.name;
+            document.getElementById('hudGold').textContent = player.gold;
+            document.getElementById('hudKills').textContent = player.kills;
+        }
+
+        // --- LIVRO DE LORE NO JOGO ---
+        function openLoreBook() {
+            const modal = document.getElementById('loreBookModal');
+            renderPortraits();
+            document.getElementById('bookName').textContent = heroConfig.name;
+            document.getElementById('bookTitle').textContent = `"${heroConfig.title}"`;
+            const rObj = RACES.find(r => r.id === (heroConfig.race || 'human')) || RACES[0];
+            document.getElementById('bookRace').textContent = `${rObj.icon} ${rObj.name}`;
+            document.getElementById('bookGender').textContent = heroConfig.gender === 'male' ? '♂ Homem' : '♀ Mulher';
+            
+            const outObj = OUTFIT_STYLES.find(o => o.id === heroConfig.outfit);
+            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon);
+            document.getElementById('bookOutfit').textContent = outObj ? outObj.name : '';
+            document.getElementById('bookWeapon').textContent = wObj ? `${wObj.icon} ${wObj.name}` : '';
+            document.getElementById('bookStats').textContent = `${player.kills} Abates • ${player.gold} Ouro`;
+            document.getElementById('bookLoreText').textContent = heroConfig.lore;
+
+            renderJournalEntries();
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function renderJournalEntries() {
+            const container = document.getElementById('journalEntries');
+            container.innerHTML = '';
+            if (!heroConfig.journal || heroConfig.journal.length === 0) {
+                container.innerHTML = `<p class="text-xs italic text-stone-600">Nenhuma crônica registrada ainda.</p>`;
+                return;
+            }
+            heroConfig.journal.forEach((entry, idx) => {
+                const div = document.createElement('div');
+                div.className = 'bg-white/60 border border-amber-900/20 rounded-lg px-3 py-1.5 text-xs text-stone-900 flex gap-2';
+                div.innerHTML = `<span class="font-bold text-amber-800">#${idx + 1}</span><span>${entry}</span>`;
+                container.appendChild(div);
+            });
+        }
+
+        document.getElementById('btnOpenLoreBook').onclick = openLoreBook;
+        document.getElementById('btnCloseLoreBook').onclick = () => {
+            const modal = document.getElementById('loreBookModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('btnAddJournal').onclick = () => {
+            const input = document.getElementById('newJournalInput');
+            const text = input.value.trim();
+            if (!text) return;
+            if (!heroConfig.journal) heroConfig.journal = [];
+            heroConfig.journal.push(text);
+            input.value = '';
+            renderJournalEntries();
+            showToast('Nova crônica adicionada ao livro!', '✒️');
+        };
+
+        // --- COMBATE E INTERAÇÃO ---
+        function performAttack() {
+            if (!gameActive || player.attackCooldown > 0) return;
+            if (!document.getElementById('loreBookModal').classList.contains('hidden')) return;
+
+            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
+            player.attackCooldown = wObj.cooldown;
+            player.attackAnim = 1.0;
+
+            let dirX = 0, dirY = 0;
+            if (player.facing === 'up') dirY = -1;
+            if (player.facing === 'down') dirY = 1;
+            if (player.facing === 'left') dirX = -1;
+            if (player.facing === 'right') dirX = 1;
+
+            if (wObj.type === 'ranged') {
+                projectiles.push({
+                    x: player.x + dirX * 18,
+                    y: player.y + dirY * 18,
+                    vx: dirX * 480,
+                    vy: dirY * 480,
+                    damage: wObj.damage + (player.level - 1) * 5,
+                    kind: wObj.id === 'staff' ? 'magic' : 'arrow',
+                    life: wObj.range / 480
+                });
+            } else {
+                const hitX = wObj.type === 'spin' ? player.x : player.x + dirX * 28;
+                const hitY = wObj.type === 'spin' ? player.y : player.y + dirY * 28;
+
+                for (let i = 0; i < 8; i++) {
+                    const ang = (wObj.type === 'spin') ? (i / 8) * Math.PI * 2 : Math.atan2(dirY, dirX) + (Math.random() - 0.5) * 1.4;
+                    particles.push({
+                        x: hitX + Math.cos(ang) * 18,
+                        y: hitY + Math.sin(ang) * 18,
+                        vx: Math.cos(ang) * 90,
+                        vy: Math.sin(ang) * 90,
+                        color: wObj.id === 'axe' ? '#fbbf24' : '#f8fafc',
+                        size: 3.5,
+                        life: 0.22
+                    });
+                }
+
+                enemies.forEach(en => {
+                    const dist = Math.hypot(en.x - hitX, en.y - hitY);
+                    if (dist <= wObj.range + en.radius) {
+                        damageEnemy(en, wObj.damage + (player.level - 1) * 6, dirX, dirY);
+                    }
+                });
+            }
+        }
+
+        function damageEnemy(en, dmg, pushX, pushY) {
+            en.hp -= dmg;
+            en.hurtTimer = 0.18;
+            en.x += pushX * 14;
+            en.y += pushY * 14;
+
+            floatingTexts.push({
+                x: en.x,
+                y: en.y - 22,
+                text: `-${dmg}`,
+                color: '#fde047',
+                life: 0.7
+            });
+
+            if (en.hp <= 0) {
+                player.kills++;
+                player.gold += en.gold;
+                player.xp += en.xp;
+
+                const nextLevelXp = player.level * 100;
+                if (player.xp >= nextLevelXp) {
+                    player.level++;
+                    player.xp -= nextLevelXp;
+                    player.maxHp += 20;
+                    player.hp = player.maxHp;
+                    showToast(`Subiu para o Nível ${player.level}! Vida restaurada.`, '🌟');
+                }
+
+                for (let i = 0; i < 12; i++) {
+                    const ang = Math.random() * Math.PI * 2;
+                    particles.push({
+                        x: en.x,
+                        y: en.y,
+                        vx: Math.cos(ang) * (50 + Math.random() * 80),
+                        vy: Math.sin(ang) * (50 + Math.random() * 80),
+                        color: en.color,
+                        size: 4,
+                        life: 0.45
+                    });
+                }
+                updateGameHUD();
+            }
+        }
+
+        function interactNearby() {
+            if (!gameActive) return;
+            let closest = null;
+            let bestDist = 85;
+
+            friendlyNpcs.forEach(npc => {
+                const d = Math.hypot(npc.x - player.x, npc.y - player.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    closest = { isNpc: true, data: npc };
+                }
+            });
+
+            worldObjects.forEach(obj => {
+                if (!obj.title) return;
+                const d = Math.hypot(obj.x - player.x, obj.y - player.y) - (obj.radius * 0.4);
+                if (d < bestDist) {
+                    bestDist = d;
+                    closest = { isNpc: false, data: obj };
+                }
+            });
+
+            if (closest) {
+                if (closest.isNpc) {
+                    const npc = closest.data;
+                    const dx = player.x - npc.x;
+                    const dy = player.y - npc.y;
+                    npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
+                    if (npc.healsPlayer && player.hp < player.maxHp) {
+                        player.hp = player.maxHp;
+                        updateGameHUD();
+                        showDialog(npc.name, `${npc.dialog} ✨ (Sua vida foi totalmente restaurada pela magia das fadas!)`);
+                    } else {
+                        showDialog(npc.name, npc.dialog);
+                    }
+                    return;
+                }
+
+                const obj = closest.data;
+                if (obj.type === 'campfire' || obj.type === 'well' || obj.type === 'fairy_tent') {
+                    player.hp = player.maxHp;
+                    updateGameHUD();
+                    showDialog(obj.title, obj.message);
+                } else if (obj.type === 'chest') {
+                    if (!obj.opened) {
+                        obj.opened = true;
+                        player.gold += obj.gold;
+                        updateGameHUD();
+                        showDialog(obj.title, obj.message);
+                        if (!heroConfig.journal) heroConfig.journal = [];
+                        heroConfig.journal.push(`Encontrei um baú escondido em Eldoria (+${obj.gold} ouro).`);
+                    } else {
+                        showDialog(obj.title, 'Este baú já foi saqueado e está vazio.');
+                    }
+                } else {
+                    showDialog(obj.title, obj.message);
+                }
+            }
+        }
+
+        function showDialog(speaker, text) {
+            document.getElementById('dialogSpeaker').textContent = speaker;
+            document.getElementById('dialogText').textContent = text;
+            document.getElementById('dialogBox').classList.remove('hidden');
+        }
+
+        document.getElementById('btnCloseDialog').onclick = () => {
+            document.getElementById('dialogBox').classList.add('hidden');
+        };
+
+        // --- CONTROLES DE TECLADO, MOUSE E TOUCH ---
+        window.addEventListener('keydown', (e) => {
+            const k = e.key.toLowerCase();
+            if (document.activeElement && (document.activeElement.tagName === 'INPUT' || document.activeElement.tagName === 'TEXTAREA')) return;
+
+            keys[k] = true;
+
+            if (gameActive) {
+                if (e.code === 'Space') {
+                    e.preventDefault();
+                    performAttack();
+                } else if (k === 'e') {
+                    interactNearby();
+                } else if (k === 'l') {
+                    const modal = document.getElementById('loreBookModal');
+                    if (modal.classList.contains('hidden')) openLoreBook();
+                    else {
+                        modal.classList.add('hidden');
+                        modal.classList.remove('flex');
+                    }
+                } else if (e.key === 'Escape') {
+                    const loreModal = document.getElementById('loreBookModal');
+                    const dialogBox = document.getElementById('dialogBox');
+                    if (!loreModal.classList.contains('hidden')) {
+                        loreModal.classList.add('hidden');
+                        loreModal.classList.remove('flex');
+                    } else if (!dialogBox.classList.contains('hidden')) {
+                        dialogBox.classList.add('hidden');
+                    } else {
+                        returnToCreator();
+                    }
+                }
+            }
+        });
+
+        window.addEventListener('keyup', (e) => {
+            keys[e.key.toLowerCase()] = false;
+        });
+
+        gameCanvas.addEventListener('mousedown', (e) => {
+            if (!gameActive) return;
+            const rect = gameCanvas.getBoundingClientRect();
+            const clickX = e.clientX - rect.left + camera.x;
+            const clickY = e.clientY - rect.top + camera.y;
+            const dx = clickX - player.x;
+            const dy = clickY - player.y;
+            if (Math.abs(dx) > Math.abs(dy)) {
+                player.facing = dx > 0 ? 'right' : 'left';
+            } else {
+                player.facing = dy > 0 ? 'down' : 'up';
+            }
+            performAttack();
+        });
+
+        const touchState = { up: false, down: false, left: false, right: false };
+        document.querySelectorAll('.touch-dir').forEach(btn => {
+            const dir = btn.dataset.dir;
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); touchState[dir] = true; });
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); touchState[dir] = false; });
+        });
+        document.getElementById('btnTouchAttack').addEventListener('touchstart', (e) => { e.preventDefault(); performAttack(); });
+        document.getElementById('btnTouchInteract').addEventListener('touchstart', (e) => { e.preventDefault(); interactNearby(); });
+
+        // --- ATUALIZAÇÃO DO MUNDO 2D ---
+        function updateGame(dt) {
+            if (!gameActive) return;
+            if (!document.getElementById('loreBookModal').classList.contains('hidden')) return;
+
+            if (player.attackCooldown > 0) player.attackCooldown -= dt;
+            if (player.attackAnim > 0) player.attackAnim = Math.max(0, player.attackAnim - dt * 3.2);
+            if (player.hurtTimer > 0) player.hurtTimer -= dt;
+            if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+            // Movimento do Jogador
+            let moveX = 0, moveY = 0;
+            if (keys['w'] || keys['arrowup'] || touchState.up) moveY -= 1;
+            if (keys['s'] || keys['arrowdown'] || touchState.down) moveY += 1;
+            if (keys['a'] || keys['arrowleft'] || touchState.left) moveX -= 1;
+            if (keys['d'] || keys['arrowright'] || touchState.right) moveX += 1;
+
+            if (moveX !== 0 || moveY !== 0) {
+                const len = Math.hypot(moveX, moveY);
+                moveX /= len;
+                moveY /= len;
+
+                if (Math.abs(moveX) > Math.abs(moveY)) {
+                    player.facing = moveX > 0 ? 'right' : 'left';
+                } else {
+                    player.facing = moveY > 0 ? 'down' : 'up';
+                }
+
+                const nextX = Math.max(30, Math.min(WORLD_SIZE - 30, player.x + moveX * player.speed * dt));
+                const nextY = Math.max(30, Math.min(WORLD_SIZE - 30, player.y + moveY * player.speed * dt));
+
+                let blockedX = false, blockedY = false;
+                for (const obj of worldObjects) {
+                    if (!obj.solid) continue;
+                    if (obj.type === 'castle') {
+                        if (Math.abs(nextX - obj.x) < 122 && Math.abs(player.y - obj.y) < 58) blockedX = true;
+                        if (Math.abs(player.x - obj.x) < 122 && Math.abs(nextY - obj.y) < 58) blockedY = true;
+                    } else {
+                        if (Math.hypot(nextX - obj.x, player.y - obj.y) < obj.radius + 11) blockedX = true;
+                        if (Math.hypot(player.x - obj.x, nextY - obj.y) < obj.radius + 11) blockedY = true;
+                    }
+                }
+
+                if (!blockedX) player.x = nextX;
+                if (!blockedY) player.y = nextY;
+
+                player.isMoving = true;
+                player.walkTime += dt;
+            } else {
+                player.isMoving = false;
+                player.walkTime += dt * 0.5;
+            }
+
+            // Atualiza indicador de região atual no HUD
+            const currentRegion = getRegionAt(player.x, player.y);
+            const regionBadge = document.getElementById('hudRegionBadge');
+            if (regionBadge && regionBadge.textContent !== currentRegion.name) {
+                regionBadge.textContent = currentRegion.name;
+            }
+
+            // Regeneração passiva perto da fogueira, poço da vila ou campo das fadas
+            if (
+                (Math.hypot(player.x - 1090, player.y - 1230) < 120 ||
+                 Math.hypot(player.x - 1200, player.y - 1200) < 120 ||
+                 currentRegion.id === 'south_fairy') &&
+                player.hp < player.maxHp
+            ) {
+                player.hp = Math.min(player.maxHp, player.hp + 15 * dt);
+                updateGameHUD();
+            }
+
+            // Movimento suave dos NPCs amigáveis (Aldeões, Guardas e Fadas)
+            friendlyNpcs.forEach(npc => {
+                npc.moveTimer -= dt;
+                if (npc.moveTimer <= 0) {
+                    npc.moveTimer = 1.6 + Math.random() * 2.6;
+                    if (Math.random() < 0.45 && npc.race !== 'fairy') {
+                        npc.dirX = 0;
+                        npc.dirY = 0;
+                        npc.isMoving = false;
+                    } else {
+                        const ang = Math.random() * Math.PI * 2;
+                        npc.dirX = Math.cos(ang);
+                        npc.dirY = Math.sin(ang);
+                        npc.isMoving = true;
+                        npc.facing = Math.abs(npc.dirX) > Math.abs(npc.dirY)
+                            ? (npc.dirX > 0 ? 'right' : 'left')
+                            : (npc.dirY > 0 ? 'down' : 'up');
+                    }
+                }
+                if (npc.isMoving) {
+                    const spd = npc.race === 'fairy' ? 42 : 34;
+                    const nx = npc.x + npc.dirX * spd * dt;
+                    const ny = npc.y + npc.dirY * spd * dt;
+                    if (Math.hypot(nx - npc.homeX, ny - npc.homeY) < 85) {
+                        npc.x = nx;
+                        npc.y = ny;
+                    } else {
+                        npc.dirX *= -1;
+                        npc.dirY *= -1;
+                    }
+                    npc.walkTime += dt;
+                } else {
+                    npc.walkTime += dt * 0.4;
+                }
+            });
+
+            // Projéteis do Jogador
+            for (let i = projectiles.length - 1; i >= 0; i--) {
+                const p = projectiles[i];
+                p.x += p.vx * dt;
+                p.y += p.vy * dt;
+                p.life -= dt;
+
+                let hit = false;
+                for (const en of enemies) {
+                    if (Math.hypot(en.x - p.x, en.y - p.y) < en.radius + 10) {
+                        const len = Math.hypot(p.vx, p.vy) || 1;
+                        damageEnemy(en, p.damage, p.vx / len, p.vy / len);
+                        hit = true;
+                        break;
+                    }
+                }
+
+                if (hit || p.life <= 0) {
+                    projectiles.splice(i, 1);
+                }
+            }
+
+            // Projéteis de Fogo do Dragão
+            for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
+                const ep = enemyProjectiles[i];
+                ep.x += ep.vx * dt;
+                ep.y += ep.vy * dt;
+                ep.life -= dt;
+
+                if (Math.hypot(player.x - ep.x, player.y - ep.y) < 18 && player.invulnTimer <= 0) {
+                    player.hp -= ep.damage;
+                    player.hurtTimer = 0.25;
+                    player.invulnTimer = 0.8;
+                    floatingTexts.push({ x: player.x, y: player.y - 26, text: `-${ep.damage}`, color: '#fb923c', life: 0.75 });
+                    updateGameHUD();
+                    ep.life = 0;
+                    if (player.hp <= 0) {
+                        player.hp = player.maxHp;
+                        player.x = 1200;
+                        player.y = 1250;
+                        showToast('Você caiu em batalha e acordou na Vila Central!', '🔥');
+                        updateGameHUD();
+                    }
+                }
+                if (ep.life <= 0) enemyProjectiles.splice(i, 1);
+            }
+
+            // Inimigos e Chefes
+            for (let i = enemies.length - 1; i >= 0; i--) {
+                const en = enemies[i];
+                if (en.hp <= 0) {
+                    if (en.kind === 'dragon') {
+                        showToast('INCRÍVEL! Você derrotou Ignis, o Dragão Ancestral!', '🐉');
+                        if (!heroConfig.journal) heroConfig.journal = [];
+                        heroConfig.journal.push('Derrotei o temível Dragão Ignis nas montanhas ao norte de Eldoria!');
+                    } else if (en.kind === 'evil_werewolf') {
+                        showToast('Você venceu Fenrir, o Homem Lobo da Floresta Sombria!', '🐺');
+                        if (!heroConfig.journal) heroConfig.journal = [];
+                        heroConfig.journal.push('Sobrevivi à emboscada do Homem Lobo Sombrio na Floresta Oeste.');
+                    } else if (en.isBoss && en.kind === 'orc_warrior') {
+                        showToast('Você derrotou Grommash, o Chefe dos Orcs!', '🪓');
+                    }
+                    enemies.splice(i, 1);
+                    continue;
+                }
+                if (en.hurtTimer > 0) en.hurtTimer -= dt;
+
+                const distToPlayer = Math.hypot(player.x - en.x, player.y - en.y);
+                const aggro = en.aggroRange || 300;
+
+                if (distToPlayer < aggro && distToPlayer > (en.radius + 10)) {
+                    const ang = Math.atan2(player.y - en.y, player.x - en.x);
+
+                    if (en.kind === 'dragon') {
+                        en.attackCooldown = (en.attackCooldown || 0) - dt;
+                        if (en.attackCooldown <= 0 && distToPlayer < 390) {
+                            en.attackCooldown = 2.1;
+                            for (let spread = -0.22; spread <= 0.22; spread += 0.22) {
+                                enemyProjectiles.push({
+                                    x: en.x + Math.cos(ang) * 35,
+                                    y: en.y + Math.sin(ang) * 35,
+                                    vx: Math.cos(ang + spread) * 280,
+                                    vy: Math.sin(ang + spread) * 280,
+                                    damage: 18,
+                                    life: 1.5
+                                });
+                            }
+                        }
+                    }
+
+                    let moveMult = 1;
+                    if (en.kind === 'evil_werewolf') {
+                        en.dashCooldown = (en.dashCooldown || 0) - dt;
+                        if (en.dashCooldown <= 0 && distToPlayer < 210) {
+                            en.dashCooldown = 2.6;
+                            moveMult = 2.6;
+                        }
+                    }
+
+                    en.x += Math.cos(ang) * en.speed * moveMult * dt;
+                    en.y += Math.sin(ang) * en.speed * moveMult * dt;
+                } else {
+                    en.aiTimer -= dt;
+                    if (en.aiTimer <= 0) {
+                        en.aiTimer = 1.5 + Math.random() * 2;
+                        const randAng = Math.random() * Math.PI * 2;
+                        en.dirX = Math.cos(randAng) * 0.4;
+                        en.dirY = Math.sin(randAng) * 0.4;
+                    }
+                    const nextEx = en.x + en.dirX * en.speed * dt;
+                    const nextEy = en.y + en.dirY * en.speed * dt;
+                    if (!en.homeX || Math.hypot(nextEx - en.homeX, nextEy - en.homeY) < 130) {
+                        en.x = Math.max(60, Math.min(WORLD_SIZE - 60, nextEx));
+                        en.y = Math.max(60, Math.min(WORLD_SIZE - 60, nextEy));
+                    }
+                }
+
+                if (distToPlayer < en.radius + 14 && player.invulnTimer <= 0) {
+                    player.hp -= en.damage;
+                    player.hurtTimer = 0.25;
+                    player.invulnTimer = 0.85;
+                    floatingTexts.push({
+                        x: player.x,
+                        y: player.y - 26,
+                        text: `-${en.damage}`,
+                        color: '#f87171',
+                        life: 0.75
+                    });
+
+                    if (player.hp <= 0) {
+                        player.hp = player.maxHp;
+                        player.x = 1200;
+                        player.y = 1250;
+                        showToast('Você caiu em batalha e acordou na Vila Central!', '🔥');
+                    }
+                    updateGameHUD();
+                }
+            }
+
+            const commonEnemies = enemies.filter(e => e.kind === 'slime' || e.kind === 'skeleton').length;
+            if (commonEnemies < 6) {
+                spawnEnemyWave(4);
+            }
+
+            // Partículas e textos flutuantes
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const pt = particles[i];
+                pt.x += pt.vx * dt;
+                pt.y += pt.vy * dt;
+                pt.life -= dt;
+                if (pt.life <= 0) particles.splice(i, 1);
+            }
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y -= 32 * dt;
+                ft.life -= dt;
+                if (ft.life <= 0) floatingTexts.splice(i, 1);
+            }
+
+            camera.x = Math.max(0, Math.min(WORLD_SIZE - gameCanvas.width, player.x - gameCanvas.width / 2));
+            camera.y = Math.max(0, Math.min(WORLD_SIZE - gameCanvas.height, player.y - gameCanvas.height / 2));
+        }
+
+        function renderGame() {
+            if (!gameActive) return;
+            const w = gameCanvas.width;
+            const h = gameCanvas.height;
+
+            gCtx.fillStyle = '#2d4c34';
+            gCtx.fillRect(0, 0, w, h);
+
+            gCtx.save();
+            gCtx.translate(-camera.x, -camera.y);
+
+            // --- BIOMAS E SOLOS ESPECIAIS ---
+            // 1. Extremo Norte: Solo vulcânico/rochoso do Dragão
+            gCtx.fillStyle = '#3b2824';
+            gCtx.fillRect(40, 40, WORLD_SIZE - 80, 490);
+            gCtx.fillStyle = 'rgba(234, 88, 12, 0.14)';
+            gCtx.beginPath();
+            gCtx.ellipse(1200, 260, 360, 170, 0, 0, Math.PI * 2);
+            gCtx.fill();
+
+            // 2. Extremo Oeste: Solo escuro da Floresta Sombria
+            gCtx.fillStyle = '#18241e';
+            gCtx.fillRect(40, 540, 620, 1220);
+            gCtx.fillStyle = 'rgba(15, 23, 42, 0.35)';
+            gCtx.beginPath();
+            gCtx.ellipse(260, 1200, 210, 260, 0, 0, Math.PI * 2);
+            gCtx.fill();
+
+            // 3. Extremo Sul-Oeste: Terra batida da Vila de Orcs
+            gCtx.fillStyle = '#4a3b2c';
+            gCtx.fillRect(40, 1760, 1120, 600);
+
+            // 4. Extremo Sul-Leste: Prado Verde-Claro Florido das Fadas
+            gCtx.fillStyle = '#3a6b43';
+            gCtx.fillRect(1200, 1760, 1160, 600);
+            gCtx.fillStyle = 'rgba(244, 114, 182, 0.14)';
+            gCtx.beginPath();
+            gCtx.ellipse(1660, 2080, 440, 240, 0, 0, Math.PI * 2);
+            gCtx.fill();
+
+            // --- ESTRADAS E PRAÇA DA VILA CENTRAL ---
+            gCtx.fillStyle = '#8f7352';
+            gCtx.fillRect(660, 1175, WORLD_SIZE - 820, 50);
+            gCtx.fillRect(1175, 530, 50, 1250);
+
+            gCtx.fillStyle = '#9ca3af';
+            gCtx.beginPath();
+            gCtx.roundRect(910, 960, 580, 420, 45);
+            gCtx.fill();
+            gCtx.fillStyle = '#a89f91';
+            gCtx.beginPath();
+            gCtx.roundRect(925, 975, 550, 390, 38);
+            gCtx.fill();
+
+            // Bordas da floresta ao redor do mundo
+            gCtx.strokeStyle = '#16291b';
+            gCtx.lineWidth = 40;
+            gCtx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
+
+            // Detalhes do chão
+            decorTiles.forEach(d => {
+                if (d.x < camera.x - 30 || d.x > camera.x + w + 30 || d.y < camera.y - 30 || d.y > camera.y + h + 30) return;
+                if (d.type === 'grass') {
+                    gCtx.fillStyle = '#3b6344';
+                    gCtx.fillRect(d.x, d.y, 4, 8);
+                    gCtx.fillRect(d.x + 5, d.y + 2, 4, 6);
+                } else if (d.type === 'dark_grass') {
+                    gCtx.fillStyle = '#0f172a';
+                    gCtx.fillRect(d.x, d.y, 4, 9);
+                    gCtx.fillRect(d.x + 4, d.y + 2, 4, 7);
+                } else if (d.type === 'ember') {
+                    gCtx.fillStyle = '#ea580c';
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y, 2.5, 0, Math.PI * 2);
+                    gCtx.fill();
+                } else if (d.type === 'flower') {
+                    gCtx.fillStyle = d.color;
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y, 3, 0, Math.PI * 2);
+                    gCtx.fill();
+                } else if (d.type === 'fairy_flower') {
+                    gCtx.fillStyle = d.color;
+                    gCtx.beginPath();
+                    gCtx.arc(d.x - 2.5, d.y, 2.3, 0, Math.PI * 2);
+                    gCtx.arc(d.x + 2.5, d.y, 2.3, 0, Math.PI * 2);
+                    gCtx.arc(d.x, d.y - 2.5, 2.3, 0, Math.PI * 2);
+                    gCtx.arc(d.x, d.y + 2.5, 2.3, 0, Math.PI * 2);
+                    gCtx.fill();
+                    gCtx.fillStyle = '#fef08a';
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y, 1.8, 0, Math.PI * 2);
+                    gCtx.fill();
+                } else if (d.type === 'mushroom') {
+                    gCtx.fillStyle = '#fef3c7';
+                    gCtx.fillRect(d.x - 1.5, d.y, 3, 4);
+                    gCtx.fillStyle = d.color;
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y, 4.5, Math.PI, 0);
+                    gCtx.fill();
+                } else {
+                    gCtx.fillStyle = '#64748b';
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y, 3.5, 0, Math.PI * 2);
+                    gCtx.fill();
+                }
+            });
+
+            // Ordenação por profundidade Y
+            const renderList = [];
+
+            worldObjects.forEach(obj => {
+                if (obj.x < camera.x - 180 || obj.x > camera.x + w + 180 || obj.y < camera.y - 180 || obj.y > camera.y + h + 180) return;
+                renderList.push({ y: obj.y, kind: 'obj', data: obj });
+            });
+
+            friendlyNpcs.forEach(npc => {
+                if (npc.x < camera.x - 80 || npc.x > camera.x + w + 80 || npc.y < camera.y - 80 || npc.y > camera.y + h + 80) return;
+                renderList.push({ y: npc.y, kind: 'npc_char', data: npc });
+            });
+
+            enemies.forEach(en => {
+                if (en.x < camera.x - 120 || en.x > camera.x + w + 120 || en.y < camera.y - 120 || en.y > camera.y + h + 120) return;
+                renderList.push({ y: en.y, kind: 'enemy', data: en });
+            });
+
+            renderList.push({ y: player.y, kind: 'player' });
+            renderList.sort((a, b) => a.y - b.y);
+
+            renderList.forEach(item => {
+                if (item.kind === 'obj') {
+                    drawWorldObject(gCtx, item.data);
+                } else if (item.kind === 'npc_char') {
+                    const npc = item.data;
+                    drawHeroSprite(gCtx, npc.x, npc.y, 1.3, npc, {
+                        facing: npc.facing,
+                        walkTime: npc.walkTime,
+                        isMoving: npc.isMoving
+                    });
+                    gCtx.font = 'bold 10px "Plus Jakarta Sans", sans-serif';
+                    gCtx.textAlign = 'center';
+                    gCtx.fillStyle = 'rgba(0,0,0,0.65)';
+                    gCtx.fillText(npc.name, npc.x + 1, npc.y - 38);
+                    gCtx.fillStyle = npc.race === 'fairy' ? '#fbcfe8' : '#bbf7d0';
+                    gCtx.fillText(npc.name, npc.x, npc.y - 39);
+                } else if (item.kind === 'enemy') {
+                    drawEnemy(gCtx, item.data);
+                } else if (item.kind === 'player') {
+                    drawHeroSprite(gCtx, player.x, player.y, 1.35, heroConfig, {
+                        facing: player.facing,
+                        walkTime: player.walkTime,
+                        isMoving: player.isMoving,
+                        attackProgress: player.attackAnim > 0 ? 1 - player.attackAnim : 0,
+                        hurtFlash: player.hurtTimer
+                    });
+                }
+            });
+
+            // Projéteis do Jogador
+            projectiles.forEach(p => {
+                gCtx.save();
+                gCtx.translate(p.x, p.y);
+                if (p.kind === 'magic') {
+                    gCtx.fillStyle = '#38bdf8';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 7, 0, Math.PI * 2);
+                    gCtx.fill();
+                    gCtx.fillStyle = '#ffffff';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
+                    gCtx.fill();
+                } else {
+                    gCtx.rotate(Math.atan2(p.vy, p.vx));
+                    gCtx.fillStyle = '#fef08a';
+                    gCtx.fillRect(-10, -1.5, 20, 3);
+                }
+                gCtx.restore();
+            });
+
+            // Projéteis de Fogo do Dragão
+            enemyProjectiles.forEach(ep => {
+                gCtx.save();
+                gCtx.translate(ep.x, ep.y);
+                gCtx.fillStyle = '#f97316';
+                gCtx.beginPath();
+                gCtx.arc(0, 0, 9, 0, Math.PI * 2);
+                gCtx.fill();
+                gCtx.fillStyle = '#fef08a';
+                gCtx.beginPath();
+                gCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+                gCtx.fill();
+                gCtx.restore();
+            });
+
+            // Partículas
+            particles.forEach(pt => {
+                gCtx.fillStyle = pt.color;
+                gCtx.beginPath();
+                gCtx.arc(pt.x, pt.y, pt.size, 0, Math.PI * 2);
+                gCtx.fill();
+            });
+
+            // Textos flutuantes de dano
+            floatingTexts.forEach(ft => {
+                gCtx.font = 'bold 14px "Plus Jakarta Sans", sans-serif';
+                gCtx.textAlign = 'center';
+                gCtx.fillStyle = '#000';
+                gCtx.fillText(ft.text, ft.x + 1, ft.y + 1);
+                gCtx.fillStyle = ft.color;
+                gCtx.fillText(ft.text, ft.x, ft.y);
+            });
+
+            // Dica visual de interação [E]
+            let promptTarget = null;
+            friendlyNpcs.forEach(npc => {
+                if (Math.hypot(npc.x - player.x, npc.y - player.y) < 85) {
+                    promptTarget = { x: npc.x, y: npc.y - 54, label: '[E] Conversar' };
+                }
+            });
+            if (!promptTarget) {
+                worldObjects.forEach(obj => {
+                    if (!obj.title) return;
+                    if (Math.hypot(obj.x - player.x, obj.y - player.y) - (obj.radius * 0.4) < 85) {
+                        promptTarget = { x: obj.x, y: obj.y - (obj.type === 'castle' ? 75 : 46), label: '[E] Interagir' };
+                    }
+                });
+            }
+            if (promptTarget) {
+                gCtx.fillStyle = 'rgba(28, 21, 16, 0.9)';
+                gCtx.beginPath();
+                gCtx.roundRect(promptTarget.x - 46, promptTarget.y, 92, 20, 6);
+                gCtx.fill();
+                gCtx.strokeStyle = '#d4af37';
+                gCtx.lineWidth = 1;
+                gCtx.stroke();
+
+                gCtx.fillStyle = '#fde68a';
+                gCtx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+                gCtx.textAlign = 'center';
+                gCtx.fillText(promptTarget.label, promptTarget.x, promptTarget.y + 14);
+            }
+
+            gCtx.restore();
+
+            renderMinimap();
+        }
+
+        function renderMinimap() {
+            const mCanvas = document.getElementById('minimapCanvas');
+            if (!mCanvas) return;
+            const mCtx = mCanvas.getContext('2d');
+            const mw = mCanvas.width;
+            const mh = mCanvas.height;
+            const scale = mw / WORLD_SIZE;
+
+            mCtx.clearRect(0, 0, mw, mh);
+
+            mCtx.fillStyle = '#2d4c34';
+            mCtx.fillRect(0, 0, mw, mh);
+            // Norte (Dragão)
+            mCtx.fillStyle = '#57332b';
+            mCtx.fillRect(0, 0, mw, 530 * scale);
+            // Oeste (Floresta Sombria)
+            mCtx.fillStyle = '#141f19';
+            mCtx.fillRect(0, 530 * scale, 660 * scale, 1230 * scale);
+            // Sul-Oeste (Orcs)
+            mCtx.fillStyle = '#5c4632';
+            mCtx.fillRect(0, 1760 * scale, 1160 * scale, 640 * scale);
+            // Sul-Leste (Fadas)
+            mCtx.fillStyle = '#4ade80';
+            mCtx.fillRect(1200 * scale, 1760 * scale, 1200 * scale, 640 * scale);
+
+            // Castelo & Vila no Centro
+            mCtx.fillStyle = '#d6d3d1';
+            mCtx.fillRect((1200 - 120) * scale, (940 - 50) * scale, 240 * scale, 100 * scale);
+
+            // Dragão
+            if (enemies.some(e => e.kind === 'dragon')) {
+                mCtx.fillStyle = '#ef4444';
+                mCtx.beginPath();
+                mCtx.arc(1200 * scale, 260 * scale, 4, 0, Math.PI * 2);
+                mCtx.fill();
+            }
+            // Homem Lobo
+            if (enemies.some(e => e.kind === 'evil_werewolf')) {
+                mCtx.fillStyle = '#a855f7';
+                mCtx.beginPath();
+                mCtx.arc(260 * scale, 1200 * scale, 3.5, 0, Math.PI * 2);
+                mCtx.fill();
+            }
+            // Vila Orc
+            mCtx.fillStyle = '#f97316';
+            mCtx.beginPath();
+            mCtx.arc(780 * scale, 2100 * scale, 3.5, 0, Math.PI * 2);
+            mCtx.fill();
+            // Campo das Fadas
+            mCtx.fillStyle = '#f472b6';
+            mCtx.beginPath();
+            mCtx.arc(1620 * scale, 2100 * scale, 3.5, 0, Math.PI * 2);
+            mCtx.fill();
+
+            // Jogador
+            mCtx.fillStyle = '#facc15';
+            mCtx.strokeStyle = '#000';
+            mCtx.lineWidth = 1.2;
+            mCtx.beginPath();
+            mCtx.arc(player.x * scale, player.y * scale, 3.5, 0, Math.PI * 2);
+            mCtx.fill();
+            mCtx.stroke();
+        }
+
+        function drawWorldObject(ctx, obj) {
+            ctx.save();
+            ctx.translate(obj.x, obj.y);
+
+            if (obj.type === 'castle') {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.fillRect(-126, -50, 252, 112);
+
+                ctx.fillStyle = '#94a3b8';
+                ctx.strokeStyle = '#475569';
+                ctx.lineWidth = 3;
+                ctx.fillRect(-120, -65, 240, 115);
+                ctx.strokeRect(-120, -65, 240, 115);
+
+                ctx.fillStyle = '#cbd5e1';
+                for (let bx = -115; bx <= 105; bx += 22) {
+                    ctx.fillRect(bx, -75, 14, 12);
+                }
+
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(-45, -115, 90, 70);
+                ctx.strokeRect(-45, -115, 90, 70);
+
+                ctx.fillStyle = '#1d4ed8';
+                ctx.beginPath();
+                ctx.moveTo(-52, -115);
+                ctx.lineTo(0, -155);
+                ctx.lineTo(52, -115);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.fillStyle = '#facc15';
+                ctx.fillRect(0, -172, 18, 10);
+
+                [-120, 92].forEach(tx => {
+                    ctx.fillStyle = '#cbd5e1';
+                    ctx.fillRect(tx, -90, 28, 140);
+                    ctx.strokeRect(tx, -90, 28, 140);
+                    ctx.fillStyle = '#1e40af';
+                    ctx.beginPath();
+                    ctx.moveTo(tx - 4, -90);
+                    ctx.lineTo(tx + 14, -120);
+                    ctx.lineTo(tx + 32, -90);
+                    ctx.closePath();
+                    ctx.fill();
+                });
+
+                ctx.fillStyle = '#1e293b';
+                ctx.beginPath();
+                ctx.arc(0, 15, 24, Math.PI, 0);
+                ctx.lineTo(24, 50);
+                ctx.lineTo(-24, 50);
+                ctx.closePath();
+                ctx.fill();
+
+                [-40, 32].forEach(ex => {
+                    ctx.fillStyle = '#dc2626';
+                    ctx.fillRect(ex, -15, 10, 34);
+                    ctx.fillStyle = '#facc15';
+                    ctx.fillRect(ex + 3, -8, 4, 18);
+                });
+            } else if (obj.type === 'well') {
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 24, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.arc(0, 2, 20, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#0284c7';
+                ctx.beginPath();
+                ctx.arc(0, 2, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(-18, -24, 4, 26);
+                ctx.fillRect(14, -24, 4, 26);
+                ctx.fillStyle = '#b45309';
+                ctx.beginPath();
+                ctx.moveTo(-24, -22);
+                ctx.lineTo(0, -38);
+                ctx.lineTo(24, -22);
+                ctx.closePath();
+                ctx.fill();
+            } else if (obj.type === 'village_tent') {
+                ctx.fillStyle = 'rgba(0,0,0,0.3)';
+                ctx.beginPath();
+                ctx.ellipse(0, 18, 34, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = obj.color;
+                ctx.beginPath();
+                ctx.moveTo(-32, 16);
+                ctx.lineTo(-26, -12);
+                ctx.lineTo(0, -34);
+                ctx.lineTo(26, -12);
+                ctx.lineTo(32, 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = obj.stripe;
+                ctx.beginPath();
+                ctx.moveTo(-12, 16);
+                ctx.lineTo(-10, -12);
+                ctx.lineTo(0, -34);
+                ctx.lineTo(10, -12);
+                ctx.lineTo(12, 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#1c1917';
+                ctx.beginPath();
+                ctx.moveTo(-8, 16);
+                ctx.lineTo(0, -4);
+                ctx.lineTo(8, 16);
+                ctx.closePath();
+                ctx.fill();
+            } else if (obj.type === 'orc_tent') {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.beginPath();
+                ctx.ellipse(0, 20, 36, 13, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#292524';
+                ctx.lineWidth = 4;
+                ctx.beginPath();
+                ctx.moveTo(-14, -42);
+                ctx.lineTo(14, -14);
+                ctx.moveTo(14, -42);
+                ctx.lineTo(-14, -14);
+                ctx.stroke();
+                ctx.fillStyle = '#7c2d12';
+                ctx.beginPath();
+                ctx.moveTo(-36, 18);
+                ctx.lineTo(0, -34);
+                ctx.lineTo(36, 18);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#431407';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+                ctx.fillStyle = '#1c1917';
+                ctx.beginPath();
+                ctx.moveTo(-11, 18);
+                ctx.lineTo(0, -6);
+                ctx.lineTo(11, 18);
+                ctx.closePath();
+                ctx.fill();
+            } else if (obj.type === 'fairy_tent') {
+                ctx.fillStyle = 'rgba(244, 114, 182, 0.25)';
+                ctx.beginPath();
+                ctx.ellipse(0, 18, 34, 12, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = obj.color;
+                ctx.beginPath();
+                ctx.moveTo(-30, 16);
+                ctx.quadraticCurveTo(-32, -16, 0, -36);
+                ctx.quadraticCurveTo(32, -16, 30, 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = obj.accent;
+                ctx.beginPath();
+                ctx.moveTo(-14, 16);
+                ctx.quadraticCurveTo(-14, -12, 0, -36);
+                ctx.quadraticCurveTo(14, -12, 14, 16);
+                ctx.closePath();
+                ctx.fill();
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(0, -38, 5, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (obj.type === 'burnt_pillar') {
+                ctx.fillStyle = '#292524';
+                ctx.fillRect(-14, -28, 28, 42);
+                ctx.fillStyle = '#57534e';
+                ctx.fillRect(-16, 8, 32, 8);
+                ctx.fillStyle = '#ea580c';
+                ctx.fillRect(-6, -18, 4, 14);
+            } else if (obj.type === 'tree' || obj.type === 'dark_tree') {
+                const isDark = obj.type === 'dark_tree';
+                ctx.fillStyle = 'rgba(0,0,0,0.32)';
+                ctx.beginPath();
+                ctx.ellipse(0, 18, 26, 10, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isDark ? '#27272a' : '#5c3a21';
+                ctx.fillRect(-6, -6, 12, 24);
+                ctx.fillStyle = isDark ? '#1e1b4b' : '#1b4332';
+                ctx.beginPath();
+                ctx.arc(0, -24, 28, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = isDark ? '#312e81' : '#2d6a4f';
+                ctx.beginPath();
+                ctx.arc(-6, -28, 20, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (obj.type === 'rock') {
+                ctx.fillStyle = 'rgba(0,0,0,0.25)';
+                ctx.beginPath();
+                ctx.ellipse(0, 10, 20, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#64748b';
+                ctx.beginPath();
+                ctx.roundRect(-18, -12, 36, 22, 10);
+                ctx.fill();
+                ctx.fillStyle = '#94a3b8';
+                ctx.beginPath();
+                ctx.roundRect(-12, -10, 20, 10, 6);
+                ctx.fill();
+            } else if (obj.type === 'campfire') {
+                ctx.fillStyle = '#475569';
+                for (let i = 0; i < 6; i++) {
+                    const a = (i / 6) * Math.PI * 2;
+                    ctx.beginPath();
+                    ctx.arc(Math.cos(a) * 16, Math.sin(a) * 10, 5, 0, Math.PI * 2);
+                    ctx.fill();
+                }
+                const flicker = Math.sin(performance.now() * 0.015) * 3;
+                ctx.fillStyle = '#f97316';
+                ctx.beginPath();
+                ctx.arc(0, -4, 11 + flicker * 0.4, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#facc15';
+                ctx.beginPath();
+                ctx.arc(0, -2, 6, 0, Math.PI * 2);
+                ctx.fill();
+            } else if (obj.type === 'sign') {
+                ctx.fillStyle = '#5c3a21';
+                ctx.fillRect(-3, -6, 6, 20);
+                ctx.fillStyle = '#9c6644';
+                ctx.strokeStyle = '#3b2414';
+                ctx.lineWidth = 2;
+                ctx.fillRect(-15, -20, 30, 16);
+                ctx.strokeRect(-15, -20, 30, 16);
+            } else if (obj.type === 'chest') {
+                ctx.fillStyle = obj.opened ? '#57534e' : '#92400e';
+                ctx.strokeStyle = '#fbbf24';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.roundRect(-16, -12, 32, 22, 4);
+                ctx.fill();
+                ctx.stroke();
+                if (!obj.opened) {
+                    ctx.fillStyle = '#fbbf24';
+                    ctx.fillRect(-3, -3, 6, 6);
+                }
+            }
+
+            ctx.restore();
+        }
+
+        function drawEnemy(ctx, en) {
+            ctx.save();
+            ctx.translate(en.x, en.y);
+            if (en.hurtTimer > 0) ctx.filter = 'brightness(2.2)';
+
+            if (en.kind === 'dragon') {
+                const wingFlap = Math.sin(performance.now() * 0.007) * 14;
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, 32, 52, 18, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#991b1b';
+                ctx.beginPath();
+                ctx.moveTo(-12, 10);
+                ctx.quadraticCurveTo(-55, 25 + wingFlap * 0.4, -72, 5);
+                ctx.quadraticCurveTo(-48, 12, -12, 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#b91c1c';
+                ctx.strokeStyle = '#450a0a';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(-14, -8);
+                ctx.lineTo(-78, -42 + wingFlap);
+                ctx.lineTo(-62, 6 + wingFlap * 0.5);
+                ctx.lineTo(-36, -2);
+                ctx.lineTo(-20, 12);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.beginPath();
+                ctx.moveTo(14, -8);
+                ctx.lineTo(78, -42 + wingFlap);
+                ctx.lineTo(62, 6 + wingFlap * 0.5);
+                ctx.lineTo(36, -2);
+                ctx.lineTo(20, 12);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+
+                ctx.fillStyle = '#dc2626';
+                ctx.beginPath();
+                ctx.ellipse(0, 4, 26, 30, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#f59e0b';
+                ctx.beginPath();
+                ctx.ellipse(0, 8, 15, 20, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#b91c1c';
+                ctx.beginPath();
+                ctx.roundRect(-16, -38, 32, 26, 10);
+                ctx.fill();
+
+                ctx.fillStyle = '#fef3c7';
+                ctx.beginPath();
+                ctx.moveTo(-12, -36);
+                ctx.lineTo(-22, -54);
+                ctx.lineTo(-5, -38);
+                ctx.moveTo(12, -36);
+                ctx.lineTo(22, -54);
+                ctx.lineTo(5, -38);
+                ctx.fill();
+
+                ctx.fillStyle = '#fef08a';
+                ctx.beginPath();
+                ctx.arc(-7, -26, 3, 0, Math.PI * 2);
+                ctx.arc(7, -26, 3, 0, Math.PI * 2);
+                ctx.fill();
+
+            } else if (en.kind === 'evil_werewolf') {
+                ctx.fillStyle = 'rgba(0,0,0,0.4)';
+                ctx.beginPath();
+                ctx.ellipse(0, 22, 22, 9, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.ellipse(16, 10, 12, 6, 0.4, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = '#27272a';
+                ctx.beginPath();
+                ctx.roundRect(-16, -12, 32, 28, 8);
+                ctx.fill();
+
+                ctx.fillStyle = '#e4e4e7';
+                ctx.beginPath();
+                ctx.moveTo(-18, 8); ctx.lineTo(-24, 16); ctx.lineTo(-15, 14);
+                ctx.moveTo(18, 8); ctx.lineTo(24, 16); ctx.lineTo(15, 14);
+                ctx.fill();
+
+                ctx.fillStyle = '#18181b';
+                ctx.beginPath();
+                ctx.arc(0, -20, 14, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(-12, -26); ctx.lineTo(-10, -42); ctx.lineTo(-3, -30);
+                ctx.moveTo(12, -26); ctx.lineTo(10, -42); ctx.lineTo(3, -30);
+                ctx.fill();
+
+                ctx.fillStyle = '#3f3f46';
+                ctx.beginPath();
+                ctx.roundRect(-7, -18, 14, 9, 4);
+                ctx.fill();
+
+                ctx.fillStyle = '#ef4444';
+                ctx.beginPath();
+                ctx.arc(-5, -22, 2.5, 0, Math.PI * 2);
+                ctx.arc(5, -22, 2.5, 0, Math.PI * 2);
+                ctx.fill();
+
+            } else if (en.kind === 'orc_warrior') {
+                const sc = en.isBoss ? 1.3 : 1.05;
+                ctx.scale(sc, sc);
+                ctx.fillStyle = 'rgba(0,0,0,0.32)';
+                ctx.beginPath();
+                ctx.ellipse(0, 18, 16, 7, 0, 0, Math.PI * 2);
+                ctx.fill();
+
+                ctx.fillStyle = en.isBoss ? '#7f1d1d' : '#57534e';
+                ctx.beginPath();
+                ctx.roundRect(-12, -6, 24, 20, 5);
+                ctx.fill();
+
+                ctx.fillStyle = '#4d7c0f';
+                ctx.beginPath();
+                ctx.roundRect(-11, -24, 22, 19, 7);
+                ctx.fill();
+
+                ctx.fillStyle = '#fefce8';
+                ctx.beginPath();
+                ctx.moveTo(-6, -8); ctx.lineTo(-4.5, -13); ctx.lineTo(-3, -8);
+                ctx.moveTo(3, -8); ctx.lineTo(4.5, -13); ctx.lineTo(6, -8);
+                ctx.fill();
+
+                ctx.fillStyle = '#fb923c';
+                ctx.fillRect(-5, -17, 3, 2.5);
+                ctx.fillRect(2, -17, 3, 2.5);
+
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(12, -14, 3, 22);
+                ctx.fillStyle = '#9ca3af';
+                ctx.beginPath();
+                ctx.arc(15, -12, 7, -Math.PI * 0.5, Math.PI * 0.5);
+                ctx.fill();
+                ctx.scale(1 / sc, 1 / sc);
+
+            } else if (en.kind === 'slime') {
+                const squish = Math.sin(performance.now() * 0.008) * 2;
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 14, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = en.color;
+                ctx.beginPath();
+                ctx.ellipse(0, 2, 16 + squish, 13 - squish * 0.6, 0, Math.PI, 0);
+                ctx.ellipse(0, 2, 16 + squish, 8, 0, 0, Math.PI);
+                ctx.fill();
+                ctx.fillStyle = '#052e16';
+                ctx.fillRect(-6, -3, 3, 4);
+                ctx.fillRect(3, -3, 3, 4);
+            } else {
+                ctx.fillStyle = 'rgba(0,0,0,0.28)';
+                ctx.beginPath();
+                ctx.ellipse(0, 14, 13, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#cbd5e1';
+                ctx.beginPath();
+                ctx.roundRect(-10, -4, 20, 18, 5);
+                ctx.fill();
+                ctx.fillStyle = '#f1f5f9';
+                ctx.beginPath();
+                ctx.arc(0, -13, 9.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#ef4444';
+                ctx.fillRect(-4, -15, 2.5, 2.5);
+                ctx.fillRect(2, -15, 2.5, 2.5);
+            }
+
+            if (en.isBoss || en.hp < en.maxHp) {
+                const barW = en.isBoss ? 68 : 34;
+                const barY = en.kind === 'dragon' ? -64 : (en.isBoss ? -52 : -30);
+
+                if (en.isBoss) {
+                    ctx.font = 'bold 11px "Cinzel", serif';
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#000';
+                    ctx.fillText(en.name, 1, barY - 5);
+                    ctx.fillStyle = '#fde047';
+                    ctx.fillText(en.name, 0, barY - 6);
+                }
+
+                ctx.fillStyle = 'rgba(0,0,0,0.75)';
+                ctx.fillRect(-barW / 2, barY, barW, 5);
+                ctx.fillStyle = en.isBoss ? '#f97316' : '#ef4444';
+                ctx.fillRect(-barW / 2, barY, barW * Math.max(0, en.hp / en.maxHp), 5);
+            }
+
+            ctx.restore();
+        }
+
+        // --- 8. LOOP PRINCIPAL DE ANIMAÇÃO ---
+        let lastFrameTime = performance.now();
+        function mainLoop(now) {
+            const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
+            lastFrameTime = now;
+
+            renderPreviewLoop(dt);
+            updateGame(dt);
+            renderGame();
+
+            requestAnimationFrame(mainLoop);
+        }
+
+        function bootstrap() {
+            initCreatorUI();
+            requestAnimationFrame(mainLoop);
+        }
+
+        if (document.readyState === 'loading') {
+            document.addEventListener('DOMContentLoaded', bootstrap);
+        } else {
+            bootstrap();
+        }
+    </script>
+</body>
+</html>
