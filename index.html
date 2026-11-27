@@ -5,6 +5,7 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
     <title>Crônicas de Eldoria - Criador de Heróis & Aventura 2D</title>
     <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/peerjs@1.5.4/dist/peerjs.min.js"></script>
     <link href="https://fonts.googleapis.com/css2?family=Cinzel:wght@600;700;800&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
     <style>
         :root {
@@ -134,7 +135,10 @@
                 </div>
             </div>
 
-            <div class="flex flex-wrap items-center gap-2">
+            <div class="flex flex-wrap items-center justify-center gap-2">
+                <button id="btnOpenMultiplayerCreator" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 border-sky-400/60">
+                    <span>🌐</span> Multiplayer <span id="creatorMpBadge" class="text-[10px] bg-black/50 px-1.5 py-0.5 rounded text-sky-300">Solo</span>
+                </button>
                 <button id="btnOpenSaved" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
                     <span>📜</span> Heróis Salvos (<span id="savedCount">0</span>)
                 </button>
@@ -229,9 +233,9 @@
                     <div id="hairPalette" class="flex flex-wrap gap-2"></div>
                 </div>
 
-                <!-- Roupas / Armaduras -->
+                <!-- Roupas / Armaduras / Vestidos -->
                 <div>
-                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Traje / Armadura</label>
+                    <label class="block text-xs font-semibold text-amber-200/90 mb-1.5">Traje / Armadura / Vestido</label>
                     <div id="outfitStyles" class="grid grid-cols-2 gap-1.5"></div>
                 </div>
 
@@ -255,14 +259,14 @@
                         <h2 class="text-base font-bold text-amber-300 flex items-center gap-2">
                             <span>📖</span> Pergaminho de Lore
                         </h2>
-                        <span class="text-xs text-amber-200/60 italic">Escreva a lore de seu personagem.</span>
+                        <span class="text-xs text-amber-200/80 font-medium">Escreva a lore de seu personagem.</span>
                     </div>
 
                     <!-- Pergaminho Interativo -->
                     <div class="parchment-box rounded-xl p-3.5 flex flex-col gap-3 flex-1">
                         <div>
                             <label class="block text-xs font-bold uppercase tracking-wider text-amber-950/80 mb-1">
-                                Título ou Origem
+                                Título da Lenda
                             </label>
                             <input type="text" id="charTitle" maxlength="40" value="O Andarilho das Cinzas"
                                 placeholder="Ex: A Guardiã do Bosque Antigo"
@@ -272,7 +276,7 @@
                         <div class="flex-1 flex flex-col">
                             <div class="flex justify-between items-center mb-1">
                                 <label class="text-xs font-bold uppercase tracking-wider text-amber-950/80">
-                                    História do Personagem (Lore)
+                                    Escreva a lore de seu personagem.
                                 </label>
                                 <span id="loreCharCount" class="text-[11px] font-medium text-amber-950/70">0/600</span>
                             </div>
@@ -300,8 +304,121 @@
                 <h3 class="text-lg font-bold text-amber-300">📜 Galeria de Heróis Salvos</h3>
                 <button id="btnCloseSaved" type="button" class="btn-rpg px-3 py-1 rounded-lg text-sm">✕</button>
             </div>
-            <div id="savedList" class="flex flex-col gap-2.5 overflow-y-auto pr-1 min-h-[120px]">
-                <!-- Preenchido via JS -->
+            <div id="savedList" class="flex flex-col gap-2.5 overflow-y-auto pr-1 min-h-[120px]"></div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL MULTIPLAYER P2P (PEERJS / WEBRTC)                   -->
+    <!-- ========================================================= -->
+    <div id="multiplayerModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="wood-panel gold-border rounded-2xl max-w-lg w-full p-5 flex flex-col gap-4 max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between border-b border-amber-800/60 pb-3">
+                <h3 class="text-lg font-bold text-amber-300 flex items-center gap-2">
+                    <span>🌐</span> Multiplayer Direto (Sala P2P)
+                </h3>
+                <button id="btnCloseMultiplayer" type="button" class="btn-rpg px-3 py-1 rounded-lg text-sm">✕</button>
+            </div>
+
+            <!-- Status Atual da Conexão -->
+            <div class="bg-black/40 border border-amber-800/50 rounded-xl p-3.5 flex flex-col gap-2">
+                <div class="flex items-center justify-between">
+                    <span class="text-xs uppercase tracking-wider text-amber-200/70 font-bold">Estado da Sessão</span>
+                    <span id="mpStatusBadge" class="text-xs font-bold px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300 border border-stone-600">
+                        Modo Solo (Desconectado)
+                    </span>
+                </div>
+
+                <!-- Código da Sala Ativa -->
+                <div id="mpActiveRoomBox" class="hidden mt-1 pt-2 border-t border-amber-800/40 flex flex-col gap-2">
+                    <div class="flex items-center justify-between gap-2 bg-[#140e0a] border border-amber-500/40 rounded-xl px-3 py-2">
+                        <div>
+                            <span class="block text-[10px] uppercase text-amber-300/75">Código da Sala</span>
+                            <span id="mpRoomCodeDisplay" class="font-mono text-base font-extrabold text-amber-300 tracking-wider select-all">ELDORIA-0000</span>
+                        </div>
+                        <button id="btnCopyRoomCode" type="button" class="btn-rpg px-3 py-1.5 rounded-lg text-xs font-bold flex items-center gap-1">
+                            <span>📋</span> Copiar
+                        </button>
+                    </div>
+                    <div class="flex items-center justify-between text-xs text-amber-100/80">
+                        <span>Jogadores na sala: <strong id="mpPlayerCount" class="text-emerald-300">1</strong></span>
+                        <button id="btnLeaveRoom" type="button" class="text-rose-300 hover:text-rose-200 underline font-semibold">Sair da Sala</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Ações de Criar ou Entrar em Sala -->
+            <div id="mpSetupControls" class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <div class="bg-black/25 border border-amber-900/50 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div>
+                        <h4 class="font-fantasy font-bold text-sm text-amber-300 mb-1">🏰 Criar Sala</h4>
+                        <p class="text-xs text-amber-100/75 leading-relaxed">
+                            Torne-se o anfitrião da aventura e gere um código para seus amigos entrarem no seu mundo.
+                        </p>
+                    </div>
+                    <button id="btnCreateRoom" type="button" class="btn-emerald w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold">
+                        Criar Nova Sala
+                    </button>
+                </div>
+
+                <div class="bg-black/25 border border-amber-900/50 rounded-xl p-3.5 flex flex-col justify-between gap-3">
+                    <div>
+                        <h4 class="font-fantasy font-bold text-sm text-amber-300 mb-1">🧭 Entrar em Sala</h4>
+                        <p class="text-xs text-amber-100/75 mb-2">
+                            Digite o código compartilhado pelo criador da sala:
+                        </p>
+                        <input type="text" id="mpJoinCodeInput" maxlength="24" placeholder="Ex: ELDORIA-1234"
+                            class="w-full bg-[#140e0a] border border-amber-700/60 focus:border-amber-400 rounded-lg px-2.5 py-1.5 text-xs sm:text-sm font-mono uppercase text-amber-100 outline-none">
+                    </div>
+                    <button id="btnJoinRoom" type="button" class="btn-rpg w-full py-2.5 px-3 rounded-xl text-xs sm:text-sm font-bold border-sky-400/70">
+                        Conectar à Sala
+                    </button>
+                </div>
+            </div>
+
+            <!-- Lista de Jogadores Conectados -->
+            <div id="mpPlayersSection" class="hidden flex-col gap-2">
+                <h4 class="text-xs uppercase tracking-wider text-amber-300/90 font-bold">Aventureiros Conectados (Clique para ler a Lore)</h4>
+                <div id="mpConnectedList" class="flex flex-col gap-1.5 max-h-36 overflow-y-auto pr-1"></div>
+            </div>
+
+            <!-- Chat Rápido da Sala -->
+            <div id="mpChatSection" class="hidden flex-col gap-2 border-t border-amber-800/50 pt-3">
+                <h4 class="text-xs uppercase tracking-wider text-amber-300/90 font-bold">💬 Mensagens da Sala</h4>
+                <div id="mpChatMessages" class="bg-black/40 border border-amber-900/40 rounded-xl p-2.5 h-24 overflow-y-auto flex flex-col gap-1 text-xs"></div>
+                <div class="flex gap-2">
+                    <input type="text" id="mpChatInput" maxlength="120" placeholder="Envie uma mensagem aos aliados..."
+                        class="flex-1 bg-[#140e0a] border border-amber-700/60 focus:border-amber-400 rounded-xl px-3 py-1.5 text-xs text-amber-50 outline-none">
+                    <button id="btnSendMpChat" type="button" class="btn-rpg px-3 py-1.5 rounded-xl text-xs font-bold">Enviar</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================================= -->
+    <!-- MODAL DE INSPEÇÃO DE LORE DE OUTRO JOGADOR                 -->
+    <!-- ========================================================= -->
+    <div id="peerLoreModal" class="fixed inset-0 z-50 bg-black/80 backdrop-blur-sm hidden items-center justify-center p-4">
+        <div class="parchment-box rounded-2xl max-w-lg w-full p-5 flex flex-col gap-4 border-4 border-[#8c6228] max-h-[85vh] overflow-y-auto">
+            <div class="flex items-start justify-between border-b-2 border-amber-900/25 pb-3">
+                <div class="flex items-center gap-3">
+                    <canvas id="peerPortrait" width="60" height="60" class="w-14 h-14 rounded-xl bg-[#243329] border-2 border-amber-800 shrink-0"></canvas>
+                    <div>
+                        <span class="text-[10px] font-bold uppercase tracking-widest text-amber-800">Viajante Aliado</span>
+                        <h3 id="peerLoreName" class="font-fantasy text-xl font-extrabold text-stone-900">Herói</h3>
+                        <p id="peerLoreTitle" class="text-xs font-semibold italic text-amber-900">Título</p>
+                    </div>
+                </div>
+                <button id="btnClosePeerLore" type="button" class="bg-amber-900/15 hover:bg-amber-900/30 text-stone-900 font-bold px-3 py-1 rounded-xl text-sm">✕</button>
+            </div>
+            <div class="grid grid-cols-3 gap-2 bg-amber-900/10 p-2.5 rounded-xl border border-amber-900/20 text-xs">
+                <div><span class="block text-stone-600">Raça</span><strong id="peerLoreRace" class="text-stone-900">-</strong></div>
+                <div><span class="block text-stone-600">Traje</span><strong id="peerLoreOutfit" class="text-stone-900">-</strong></div>
+                <div><span class="block text-stone-600">Arma</span><strong id="peerLoreWeapon" class="text-stone-900">-</strong></div>
+            </div>
+            <div>
+                <h4 class="font-fantasy font-bold text-xs uppercase tracking-wider text-amber-950 mb-1">📜 História do Personagem</h4>
+                <div id="peerLoreBody" class="bg-white/60 p-3 rounded-xl border border-amber-900/20 text-sm leading-relaxed text-stone-900 whitespace-pre-line"></div>
             </div>
         </div>
     </div>
@@ -335,11 +452,17 @@
 
             <!-- HUD SUPERIOR DIREITA: Ações Rápidas & Minimapa -->
             <div class="absolute top-3 right-3 flex flex-col items-end gap-2 pointer-events-auto">
-                <div class="flex flex-wrap justify-end gap-2">
-                    <button id="btnOpenLoreBook" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border-amber-400/70">
+                <div class="flex flex-wrap justify-end gap-1.5 sm:gap-2">
+                    <button id="btnOpenMultiplayerGame" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border-sky-400/70">
+                        <span>🌐</span> <span class="hidden sm:inline">Multiplayer</span> <span id="gameMpCountBadge" class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-sky-300">1</span>
+                    </button>
+                    <button id="btnInspectNearestPeer" type="button" class="hidden btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold items-center gap-1 border-emerald-400/70 text-emerald-200">
+                        <span>👁️</span> <span class="hidden sm:inline">Ler Lore Aliada</span>
+                    </button>
+                    <button id="btnOpenLoreBook" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border-amber-400/70">
                         <span>📖</span> <span class="hidden sm:inline">Livro de Lore</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[L]</span>
                     </button>
-                    <button id="btnBackToCreator" type="button" class="btn-rpg px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
+                    <button id="btnBackToCreator" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
                         <span>✏️</span> <span class="hidden sm:inline">Criador</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[ESC]</span>
                     </button>
                 </div>
@@ -486,7 +609,7 @@
     <script>
         /**
          * ============================================================================
-         * CRÔNICAS DE ELDORIA - MOTOR DE CUSTOMIZAÇÃO, LORE E RPG 2D
+         * CRÔNICAS DE ELDORIA - MOTOR DE CUSTOMIZAÇÃO, LORE, MULTIPLAYER P2P E RPG 2D
          * ============================================================================
          */
 
@@ -537,12 +660,12 @@
 
         const OUTFIT_STYLES = [
             { id: 'tunic', name: 'Túnica de Aventureiro' },
-            { id: 'knight', name: 'Armadura de Ferro' },
+            { id: 'knight', name: 'Armadura de Cavaleiro' },
             { id: 'mage', name: 'Manto Arcano' },
-            { id: 'rogue', name: 'Gibão de Caçador' },
+            { id: 'rogue', name: 'Traje de Caçador' },
             { id: 'noble', name: 'Armadura Real' },
             { id: 'royal_dress', name: 'Vestido Real' },
-            { id: 'elven_dress', name: 'Vestido Élfico / Camponês' },
+            { id: 'elven_dress', name: 'Vestido Élfico' },
             { id: 'arcane_dress', name: 'Vestido de Gala Arcano' }
         ];
 
@@ -732,7 +855,6 @@
             const torsoBotW = (isFemale ? 18 : 18) + orcBulk;
 
             if (isDress) {
-                // Corpete do vestido
                 ctx.fillStyle = outfitCol.main;
                 ctx.beginPath();
                 ctx.moveTo(-torsoTopW / 2, -4);
@@ -742,7 +864,6 @@
                 ctx.closePath();
                 ctx.fill();
 
-                // Saia fluida animada
                 const skirtSway = isMoving ? Math.sin(walkTime * 10) * 1.5 : 0;
                 const skirtFlare = config.outfit === 'royal_dress' ? 15 : (config.outfit === 'arcane_dress' ? 14 : 12);
                 ctx.fillStyle = outfitCol.main;
@@ -791,7 +912,6 @@
                     ctx.fill();
                 }
             } else {
-                // Trajes regulares
                 ctx.fillStyle = config.outfit === 'knight' ? '#8c96a6' : outfitCol.main;
                 ctx.beginPath();
                 ctx.moveTo(-torsoTopW / 2, -4);
@@ -1169,7 +1289,6 @@
         let previewClock = 0;
 
         function initCreatorUI() {
-            // Seletor de Raças
             const raceContainer = document.getElementById('raceStyles');
             raceContainer.innerHTML = '';
             RACES.forEach(r => {
@@ -1191,7 +1310,6 @@
                 raceContainer.appendChild(btn);
             });
 
-            // Paleta de Pele
             const skinContainer = document.getElementById('skinPalette');
             skinContainer.innerHTML = '';
             SKIN_TONES.forEach(s => {
@@ -1208,7 +1326,6 @@
                 skinContainer.appendChild(btn);
             });
 
-            // Estilos de Cabelo
             const hairStyleContainer = document.getElementById('hairStyles');
             hairStyleContainer.innerHTML = '';
             HAIR_STYLES.forEach(h => {
@@ -1224,7 +1341,6 @@
                 hairStyleContainer.appendChild(btn);
             });
 
-            // Cores de Cabelo
             const hairColContainer = document.getElementById('hairPalette');
             hairColContainer.innerHTML = '';
             HAIR_COLORS.forEach(c => {
@@ -1241,7 +1357,6 @@
                 hairColContainer.appendChild(btn);
             });
 
-            // Roupas
             const outfitContainer = document.getElementById('outfitStyles');
             outfitContainer.innerHTML = '';
             OUTFIT_STYLES.forEach(o => {
@@ -1257,7 +1372,6 @@
                 outfitContainer.appendChild(btn);
             });
 
-            // Cores da Roupa
             const outfitColContainer = document.getElementById('outfitPalette');
             outfitColContainer.innerHTML = '';
             OUTFIT_COLORS.forEach(c => {
@@ -1274,7 +1388,6 @@
                 outfitColContainer.appendChild(btn);
             });
 
-            // Armas
             const weaponContainer = document.getElementById('weaponStyles');
             weaponContainer.innerHTML = '';
             WEAPON_STYLES.forEach(w => {
@@ -1297,7 +1410,6 @@
                 weaponContainer.appendChild(btn);
             });
 
-            // Gênero
             document.querySelectorAll('.gender-btn').forEach(btn => {
                 btn.onclick = () => {
                     heroConfig.gender = btn.dataset.gender;
@@ -1305,7 +1417,6 @@
                 };
             });
 
-            // Controles de Preview
             document.getElementById('btnRotateLeft').onclick = () => {
                 previewDirIndex = (previewDirIndex + 1) % directions.length;
             };
@@ -1317,7 +1428,6 @@
                 previewAttackTimer = 1.0;
             };
 
-            // Inputs de texto
             const nameInput = document.getElementById('charName');
             const titleInput = document.getElementById('charTitle');
             const loreInput = document.getElementById('charLore');
@@ -1516,13 +1626,472 @@
         };
 
         // ============================================================================
-        // 7. MOTOR DO JOGO 2D TOP-DOWN (EXPLORAÇÃO, COMBATE & INTERAÇÕES)
+        // 7. SISTEMA MULTIPLAYER P2P DIRETO (PEERJS / WEBRTC)
+        // ============================================================================
+        const mpState = {
+            peer: null,
+            role: 'solo', // 'solo' | 'host' | 'client'
+            roomCode: '',
+            connections: {}, // peerId -> DataConnection
+            remotePlayers: {}, // peerId -> { id, config, x, y, hp, maxHp, level, facing, walkTime, isMoving, attackAnim }
+            syncTimer: 0,
+            enemySyncTimer: 0,
+            chatLog: []
+        };
+
+        function generateRoomCode() {
+            const num = Math.floor(1000 + Math.random() * 9000);
+            return `ELDORIA-${num}`;
+        }
+
+        function appendMpChat(sender, text, isSystem = false) {
+            mpState.chatLog.push({ sender, text, isSystem });
+            if (mpState.chatLog.length > 40) mpState.chatLog.shift();
+            const box = document.getElementById('mpChatMessages');
+            if (!box) return;
+            box.innerHTML = '';
+            mpState.chatLog.forEach(item => {
+                const div = document.createElement('div');
+                if (item.isSystem) {
+                    div.className = 'text-amber-300/80 italic';
+                    div.textContent = `• ${item.text}`;
+                } else {
+                    div.className = 'text-amber-50';
+                    div.innerHTML = `<strong class="text-sky-300">${item.sender}:</strong> ${item.text}`;
+                }
+                box.appendChild(div);
+            });
+            box.scrollTop = box.scrollHeight;
+        }
+
+        function updateMultiplayerUI() {
+            const statusBadge = document.getElementById('mpStatusBadge');
+            const activeBox = document.getElementById('mpActiveRoomBox');
+            const setupBox = document.getElementById('mpSetupControls');
+            const playersSec = document.getElementById('mpPlayersSection');
+            const chatSec = document.getElementById('mpChatSection');
+            const codeDisplay = document.getElementById('mpRoomCodeDisplay');
+            const countEl = document.getElementById('mpPlayerCount');
+            const creatorBadge = document.getElementById('creatorMpBadge');
+            const gameCountBadge = document.getElementById('gameMpCountBadge');
+            const connectedList = document.getElementById('mpConnectedList');
+
+            const remoteIds = Object.keys(mpState.remotePlayers);
+            const totalPlayers = mpState.role === 'solo' ? 1 : (1 + remoteIds.length);
+
+            if (gameCountBadge) gameCountBadge.textContent = totalPlayers;
+
+            if (mpState.role === 'solo') {
+                statusBadge.textContent = 'Modo Solo (Desconectado)';
+                statusBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-stone-800 text-stone-300 border border-stone-600';
+                activeBox.classList.add('hidden');
+                setupBox.classList.remove('hidden');
+                playersSec.classList.add('hidden');
+                playersSec.classList.remove('flex');
+                chatSec.classList.add('hidden');
+                chatSec.classList.remove('flex');
+                if (creatorBadge) creatorBadge.textContent = 'Solo';
+            } else {
+                const isHost = mpState.role === 'host';
+                statusBadge.textContent = isHost ? 'Anfitrião (Host)' : 'Conectado na Sala';
+                statusBadge.className = 'text-xs font-bold px-2.5 py-0.5 rounded-full bg-emerald-950 text-emerald-300 border border-emerald-500/50';
+                activeBox.classList.remove('hidden');
+                setupBox.classList.add('hidden');
+                playersSec.classList.remove('hidden');
+                playersSec.classList.add('flex');
+                chatSec.classList.remove('hidden');
+                chatSec.classList.add('flex');
+                codeDisplay.textContent = mpState.roomCode;
+                countEl.textContent = totalPlayers;
+                if (creatorBadge) creatorBadge.textContent = `${totalPlayers} Online`;
+
+                connectedList.innerHTML = '';
+                // Jogador local
+                const selfRow = document.createElement('div');
+                selfRow.className = 'bg-black/35 border border-amber-500/40 rounded-lg px-3 py-1.5 text-xs flex items-center justify-between';
+                selfRow.innerHTML = `<span class="font-bold text-amber-300">${heroConfig.name} (Você)</span><span class="text-amber-100/70">${heroConfig.title}</span>`;
+                connectedList.appendChild(selfRow);
+
+                // Jogadores remotos
+                remoteIds.forEach(pid => {
+                    const rp = mpState.remotePlayers[pid];
+                    const row = document.createElement('button');
+                    row.type = 'button';
+                    row.className = 'w-full text-left bg-black/35 hover:bg-amber-900/30 border border-sky-500/40 rounded-lg px-3 py-1.5 text-xs flex items-center justify-between transition';
+                    row.innerHTML = `<span class="font-bold text-sky-300">${rp.config?.name || 'Viajante'}</span><span class="text-[11px] text-amber-200 underline">📜 Ler Lore</span>`;
+                    row.onclick = () => openPeerLoreModal(rp);
+                    connectedList.appendChild(row);
+                });
+            }
+        }
+
+        function buildLocalSyncPacket(type = 'state') {
+            return {
+                type,
+                senderId: mpState.peer ? mpState.peer.id : 'local',
+                config: {
+                    name: heroConfig.name,
+                    race: heroConfig.race,
+                    gender: heroConfig.gender,
+                    skin: heroConfig.skin,
+                    hairStyle: heroConfig.hairStyle,
+                    hairColor: heroConfig.hairColor,
+                    outfit: heroConfig.outfit,
+                    outfitColor: heroConfig.outfitColor,
+                    weapon: heroConfig.weapon,
+                    title: heroConfig.title,
+                    lore: heroConfig.lore
+                },
+                x: Math.round(player.x),
+                y: Math.round(player.y),
+                hp: Math.ceil(player.hp),
+                maxHp: player.maxHp,
+                level: player.level,
+                facing: player.facing,
+                isMoving: player.isMoving,
+                attackAnim: player.attackAnim
+            };
+        }
+
+        function broadcastToPeers(payload, excludePeerId = null) {
+            Object.entries(mpState.connections).forEach(([pid, conn]) => {
+                if (pid !== excludePeerId && conn && conn.open) {
+                    try {
+                        conn.send(payload);
+                    } catch (e) {}
+                }
+            });
+        }
+
+        function setupDataConnection(conn) {
+            conn.on('open', () => {
+                mpState.connections[conn.peer] = conn;
+                conn.send(buildLocalSyncPacket('hello'));
+                if (mpState.role === 'host') {
+                    // Envia estado atual dos inimigos e chefes para quem acabou de entrar
+                    conn.send({
+                        type: 'enemies_snapshot',
+                        enemies: enemies.map(e => ({
+                            uid: e.uid,
+                            kind: e.kind,
+                            name: e.name,
+                            x: Math.round(e.x),
+                            y: Math.round(e.y),
+                            hp: Math.ceil(e.hp),
+                            maxHp: e.maxHp,
+                            speed: e.speed,
+                            damage: e.damage,
+                            color: e.color,
+                            radius: e.radius,
+                            aggroRange: e.aggroRange,
+                            xp: e.xp,
+                            gold: e.gold,
+                            isBoss: !!e.isBoss
+                        }))
+                    });
+                }
+                updateMultiplayerUI();
+            });
+
+            conn.on('data', (data) => {
+                if (!data || typeof data !== 'object') return;
+
+                if (data.type === 'hello' || data.type === 'state') {
+                    const pid = data.senderId || conn.peer;
+                    const isNew = !mpState.remotePlayers[pid];
+                    if (isNew) {
+                        mpState.remotePlayers[pid] = {
+                            id: pid,
+                            walkTime: 0
+                        };
+                        const joinedName = data.config?.name || 'Um aventureiro';
+                        showToast(`${joinedName} entrou na sala!`, '🌐');
+                        appendMpChat('Sistema', `${joinedName} juntou-se à aventura.`, true);
+                    }
+                    const rp = mpState.remotePlayers[pid];
+                    rp.config = data.config;
+                    rp.targetX = data.x;
+                    rp.targetY = data.y;
+                    if (typeof rp.x !== 'number') {
+                        rp.x = data.x;
+                        rp.y = data.y;
+                    }
+                    rp.hp = data.hp;
+                    rp.maxHp = data.maxHp;
+                    rp.level = data.level || 1;
+                    rp.facing = data.facing || 'down';
+                    rp.isMoving = !!data.isMoving;
+                    rp.attackAnim = data.attackAnim || 0;
+
+                    if (isNew) updateMultiplayerUI();
+
+                    // Se somos Host, retransmitimos para outros clientes conectados (topologia estrela)
+                    if (mpState.role === 'host') {
+                        broadcastToPeers(data, conn.peer);
+                    }
+                } else if (data.type === 'chat') {
+                    appendMpChat(data.sender || 'Aliado', data.text || '');
+                    if (!gameActive) {
+                        showToast(`${data.sender}: ${data.text}`, '💬');
+                    } else {
+                        showToast(`${data.sender}: ${data.text}`, '💬');
+                    }
+                    if (mpState.role === 'host') {
+                        broadcastToPeers(data, conn.peer);
+                    }
+                } else if (data.type === 'damage_enemy') {
+                    // Cliente causou dano em um inimigo -> Host aplica dano oficial
+                    if (mpState.role === 'host') {
+                        const targetEn = enemies.find(e => e.uid === data.uid);
+                        if (targetEn && targetEn.hp > 0) {
+                            damageEnemy(targetEn, data.dmg, data.pushX || 0, data.pushY || 0, true);
+                        }
+                    }
+                } else if (data.type === 'enemies_snapshot' && mpState.role === 'client') {
+                    if (Array.isArray(data.enemies)) {
+                        const incomingMap = new Map(data.enemies.map(e => [e.uid, e]));
+                        // Remove mortos
+                        enemies = enemies.filter(e => incomingMap.has(e.uid));
+                        data.enemies.forEach(inc => {
+                            let localEn = enemies.find(e => e.uid === inc.uid);
+                            if (!localEn) {
+                                enemies.push({
+                                    ...inc,
+                                    homeX: inc.x,
+                                    homeY: inc.y,
+                                    hurtTimer: 0,
+                                    aiTimer: 0,
+                                    dirX: 0,
+                                    dirY: 0
+                                });
+                            } else {
+                                localEn.targetX = inc.x;
+                                localEn.targetY = inc.y;
+                                if (localEn.hp > inc.hp) localEn.hurtTimer = 0.15;
+                                localEn.hp = inc.hp;
+                                localEn.maxHp = inc.maxHp;
+                            }
+                        });
+                    }
+                }
+            });
+
+            conn.on('close', () => {
+                const pid = conn.peer;
+                const leftName = mpState.remotePlayers[pid]?.config?.name || 'Um aliado';
+                delete mpState.connections[pid];
+                delete mpState.remotePlayers[pid];
+                updateMultiplayerUI();
+                showToast(`${leftName} saiu da sala.`, '🚪');
+                appendMpChat('Sistema', `${leftName} desconectou-se.`, true);
+            });
+
+            conn.on('error', () => {
+                delete mpState.connections[conn.peer];
+                delete mpState.remotePlayers[conn.peer];
+                updateMultiplayerUI();
+            });
+        }
+
+        function disconnectMultiplayer(silent = false) {
+            Object.values(mpState.connections).forEach(c => {
+                try { c.close(); } catch (e) {}
+            });
+            mpState.connections = {};
+            mpState.remotePlayers = {};
+            if (mpState.peer) {
+                try { mpState.peer.destroy(); } catch (e) {}
+                mpState.peer = null;
+            }
+            mpState.role = 'solo';
+            mpState.roomCode = '';
+            mpState.chatLog = [];
+            updateMultiplayerUI();
+            if (!silent) showToast('Você saiu da sala multiplayer.', '🔌');
+        }
+
+        function createMultiplayerRoom() {
+            if (typeof Peer === 'undefined') {
+                showToast('Biblioteca PeerJS indisponível offline. Você pode continuar jogando solo!', '⚠️');
+                return;
+            }
+            disconnectMultiplayer(true);
+            const code = generateRoomCode();
+            showToast('Criando sala multiplayer...', '🌐');
+
+            try {
+                const peer = new Peer(code);
+                mpState.peer = peer;
+
+                peer.on('open', (id) => {
+                    mpState.role = 'host';
+                    mpState.roomCode = id;
+                    appendMpChat('Sistema', `Sala ${id} criada! Compartilhe o código com seus amigos.`, true);
+                    updateMultiplayerUI();
+                    showToast(`Sala ${id} criada com sucesso!`, '🏰');
+                });
+
+                peer.on('connection', (conn) => {
+                    setupDataConnection(conn);
+                });
+
+                peer.on('error', (err) => {
+                    if (err && err.type === 'unavailable-id') {
+                        createMultiplayerRoom();
+                    } else {
+                        showToast('Não foi possível conectar ao servidor de sinalização P2P.', '⚠️');
+                        disconnectMultiplayer(true);
+                    }
+                });
+            } catch (e) {
+                showToast('Erro ao iniciar conexão P2P.', '⚠️');
+            }
+        }
+
+        function joinMultiplayerRoom(rawCode) {
+            const code = (rawCode || '').trim().toUpperCase();
+            if (!code) {
+                showToast('Digite o código da sala para entrar.', '⚠️');
+                return;
+            }
+            if (typeof Peer === 'undefined') {
+                showToast('Biblioteca PeerJS indisponível offline.', '⚠️');
+                return;
+            }
+            disconnectMultiplayer(true);
+            showToast(`Conectando à sala ${code}...`, '🧭');
+
+            try {
+                const peer = new Peer();
+                mpState.peer = peer;
+
+                peer.on('open', () => {
+                    const conn = peer.connect(code, { reliable: true });
+                    mpState.role = 'client';
+                    mpState.roomCode = code;
+                    setupDataConnection(conn);
+                    appendMpChat('Sistema', `Conectado à sala ${code}!`, true);
+                    updateMultiplayerUI();
+                    showToast(`Conectado à sala ${code}!`, '✅');
+                });
+
+                peer.on('error', () => {
+                    showToast(`Sala "${code}" não encontrada ou indisponível.`, '❌');
+                    disconnectMultiplayer(true);
+                });
+            } catch (e) {
+                showToast('Erro ao tentar entrar na sala.', '⚠️');
+            }
+        }
+
+        function openMultiplayerModal() {
+            updateMultiplayerUI();
+            const modal = document.getElementById('multiplayerModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function closeMultiplayerModal() {
+            const modal = document.getElementById('multiplayerModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        }
+
+        function openPeerLoreModal(rp) {
+            if (!rp || !rp.config) return;
+            const cfg = rp.config;
+            const modal = document.getElementById('peerLoreModal');
+            const c = document.getElementById('peerPortrait');
+            const ctx = c.getContext('2d');
+            ctx.clearRect(0, 0, c.width, c.height);
+            drawHeroSprite(ctx, c.width / 2, c.height * 0.65, c.width / 34, cfg, { facing: 'down' });
+
+            document.getElementById('peerLoreName').textContent = cfg.name || 'Viajante';
+            document.getElementById('peerLoreTitle').textContent = `"${cfg.title || 'Sem Título'}"`;
+            const rObj = RACES.find(r => r.id === (cfg.race || 'human')) || RACES[0];
+            const outObj = OUTFIT_STYLES.find(o => o.id === cfg.outfit);
+            const wObj = WEAPON_STYLES.find(w => w.id === cfg.weapon);
+            document.getElementById('peerLoreRace').textContent = `${rObj.icon} ${rObj.name}`;
+            document.getElementById('peerLoreOutfit').textContent = outObj ? outObj.name : '-';
+            document.getElementById('peerLoreWeapon').textContent = wObj ? `${wObj.icon} ${wObj.name}` : '-';
+            document.getElementById('peerLoreBody').textContent = cfg.lore || 'Este viajante ainda não registrou sua história.';
+
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        document.getElementById('btnOpenMultiplayerCreator').onclick = openMultiplayerModal;
+        document.getElementById('btnOpenMultiplayerGame').onclick = openMultiplayerModal;
+        document.getElementById('btnCloseMultiplayer').onclick = closeMultiplayerModal;
+        document.getElementById('btnCreateRoom').onclick = createMultiplayerRoom;
+        document.getElementById('btnJoinRoom').onclick = () => {
+            joinMultiplayerRoom(document.getElementById('mpJoinCodeInput').value);
+        };
+        document.getElementById('btnLeaveRoom').onclick = () => disconnectMultiplayer(false);
+        document.getElementById('btnCopyRoomCode').onclick = () => {
+            if (!mpState.roomCode) return;
+            const temp = document.createElement('textarea');
+            temp.value = mpState.roomCode;
+            document.body.appendChild(temp);
+            temp.select();
+            try {
+                document.execCommand('copy');
+                showToast(`Código ${mpState.roomCode} copiado!`, '📋');
+            } catch (e) {
+                showToast(`Código da sala: ${mpState.roomCode}`, '📋');
+            }
+            document.body.removeChild(temp);
+        };
+
+        document.getElementById('btnSendMpChat').onclick = () => {
+            const input = document.getElementById('mpChatInput');
+            const text = input.value.trim();
+            if (!text || mpState.role === 'solo') return;
+            input.value = '';
+            appendMpChat(heroConfig.name, text);
+            broadcastToPeers({ type: 'chat', sender: heroConfig.name, text });
+        };
+        document.getElementById('mpChatInput').addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                e.preventDefault();
+                document.getElementById('btnSendMpChat').click();
+            }
+        });
+
+        document.getElementById('btnClosePeerLore').onclick = () => {
+            const modal = document.getElementById('peerLoreModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        document.getElementById('btnInspectNearestPeer').onclick = () => {
+            const nearest = getNearestRemotePlayer(140);
+            if (nearest) openPeerLoreModal(nearest);
+        };
+
+        function getNearestRemotePlayer(maxDist = 110) {
+            let best = null;
+            let bestDist = maxDist;
+            Object.values(mpState.remotePlayers).forEach(rp => {
+                if (typeof rp.x !== 'number') return;
+                const d = Math.hypot(rp.x - player.x, rp.y - player.y);
+                if (d < bestDist) {
+                    bestDist = d;
+                    best = rp;
+                }
+            });
+            return best;
+        }
+
+        // ============================================================================
+        // 8. MOTOR DO JOGO 2D TOP-DOWN (EXPLORAÇÃO, COMBATE & INTERAÇÕES)
         // ============================================================================
         const gameCanvas = document.getElementById('gameCanvas');
         const gCtx = gameCanvas.getContext('2d');
 
         const WORLD_SIZE = 2400;
         let gameActive = false;
+        let enemyUidCounter = 1;
 
         const player = {
             x: 1200,
@@ -1572,8 +2141,8 @@
             particles = [];
             floatingTexts = [];
             decorTiles = [];
+            enemyUidCounter = 1;
 
-            // Texturas naturais pelo mapa respeitando cada bioma
             for (let i = 0; i < 360; i++) {
                 const dx = 70 + Math.random() * (WORLD_SIZE - 140);
                 const dy = 70 + Math.random() * (WORLD_SIZE - 140);
@@ -1601,7 +2170,6 @@
                 }
             }
 
-            // Extra de flores vibrantes no Campo das Fadas (Sul-Leste: ao redor de x: 1620, y: 2100)
             const fairyFlowerPalette = ['#f472b6', '#fde047', '#e879f9', '#7dd3fc', '#fda4af', '#fef08a'];
             for (let i = 0; i < 180; i++) {
                 decorTiles.push({
@@ -1612,9 +2180,7 @@
                 });
             }
 
-            // =========================================================================
-            // 1. CENTRO DO MAPA (x: 1200, y: 1200): CASTELO, VILA COM TENDAS & PESSOAS
-            // =========================================================================
+            // 1. CENTRO DO MAPA (1200, 1200): CASTELO, VILA COM TENDAS & PESSOAS
             worldObjects.push({
                 type: 'castle',
                 x: 1200,
@@ -1705,9 +2271,7 @@
                 });
             });
 
-            // =========================================================================
-            // 2. EXTREMIDADE NORTE (x: 1200, y: 260): COVIL DO DRAGÃO
-            // =========================================================================
+            // 2. EXTREMIDADE NORTE (1200, 260): COVIL DO DRAGÃO
             const northPillars = [
                 { x: 980, y: 240 }, { x: 1420, y: 240 },
                 { x: 880, y: 390 }, { x: 1520, y: 390 }
@@ -1717,6 +2281,7 @@
             });
 
             enemies.push({
+                uid: `boss_dragon_${enemyUidCounter++}`,
                 kind: 'dragon',
                 name: 'Ignis, o Dragão Ancestral',
                 x: 1200,
@@ -1740,9 +2305,7 @@
                 isBoss: true
             });
 
-            // =========================================================================
-            // 3A. EXTREMIDADE SUL-OESTE (x: 780, y: 2100): VILA DE ORCS HOSTIS
-            // =========================================================================
+            // 3A. EXTREMIDADE SUL-OESTE (780, 2100): VILA DE ORCS HOSTIS
             const orcTents = [
                 { x: 580, y: 1980 },
                 { x: 960, y: 1960 },
@@ -1780,6 +2343,7 @@
             ];
             orcSpawns.forEach(o => {
                 enemies.push({
+                    uid: `orc_${enemyUidCounter++}`,
                     kind: 'orc_warrior',
                     name: o.name,
                     x: o.x,
@@ -1803,9 +2367,7 @@
                 });
             });
 
-            // =========================================================================
-            // 3B. EXTREMIDADE SUL-LESTE (x: 1620, y: 2100): CAMPO FLORIDO DAS FADAS
-            // =========================================================================
+            // 3B. EXTREMIDADE SUL-LESTE (1620, 2100): CAMPO FLORIDO DAS FADAS
             const fairyTents = [
                 { x: 1460, y: 1970, color: '#f472b6', accent: '#fef08a' },
                 { x: 1800, y: 1950, color: '#c084fc', accent: '#bae6fd' },
@@ -1851,9 +2413,7 @@
                 });
             });
 
-            // =========================================================================
-            // 4. EXTREMIDADE OESTE (x: 260, y: 1200): FLORESTA SOMBRIA & HOMEM LOBO
-            // =========================================================================
+            // 4. EXTREMIDADE OESTE (260, 1200): FLORESTA SOMBRIA & HOMEM LOBO
             for (let i = 0; i < 65; i++) {
                 const wx = 90 + Math.random() * 520;
                 const wy = 600 + Math.random() * 1120;
@@ -1868,6 +2428,7 @@
             }
 
             enemies.push({
+                uid: `boss_wolf_${enemyUidCounter++}`,
                 kind: 'evil_werewolf',
                 name: 'Fenrir, o Homem Lobo Sombrio',
                 x: 260,
@@ -1891,9 +2452,7 @@
                 isBoss: true
             });
 
-            // =========================================================================
             // 5. BAÚS DE TESOURO & NATUREZA INTERMEDIÁRIA
-            // =========================================================================
             const chestCoords = [
                 { x: 1580, y: 520, gold: 45, msg: 'Você encontrou um baú esquecido perto das montanhas do norte! +45 ouro.' },
                 { x: 1960, y: 1350, gold: 40, msg: 'Um baú escondido entre os carvalhos do leste! +40 ouro.' },
@@ -1956,6 +2515,7 @@
                 const tpl = types[Math.floor(Math.random() * types.length)];
                 enemies.push({
                     ...tpl,
+                    uid: `mob_${enemyUidCounter++}`,
                     x: ex,
                     y: ey,
                     homeX: ex,
@@ -1988,6 +2548,7 @@
             buildWorld();
             updateGameHUD();
             renderPortraits();
+            updateMultiplayerUI();
 
             document.getElementById('creatorScreen').classList.add('hidden');
             const gScreen = document.getElementById('gameScreen');
@@ -2006,6 +2567,7 @@
             document.getElementById('gameScreen').classList.add('hidden');
             document.getElementById('gameScreen').classList.remove('flex');
             document.getElementById('creatorScreen').classList.remove('hidden');
+            updateMultiplayerUI();
         }
 
         document.getElementById('btnStartGame').onclick = startAdventure;
@@ -2103,6 +2665,7 @@
         function performAttack() {
             if (!gameActive || player.attackCooldown > 0) return;
             if (!document.getElementById('loreBookModal').classList.contains('hidden')) return;
+            if (!document.getElementById('multiplayerModal').classList.contains('hidden')) return;
 
             const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
             player.attackCooldown = wObj.cooldown;
@@ -2150,7 +2713,18 @@
             }
         }
 
-        function damageEnemy(en, dmg, pushX, pushY) {
+        function damageEnemy(en, dmg, pushX, pushY, fromNetwork = false) {
+            if (mpState.role === 'client' && !fromNetwork) {
+                // Cliente notifica o Host para sincronizar a vida oficial do inimigo
+                broadcastToPeers({
+                    type: 'damage_enemy',
+                    uid: en.uid,
+                    dmg,
+                    pushX,
+                    pushY
+                });
+            }
+
             en.hp -= dmg;
             en.hurtTimer = 0.18;
             en.x += pushX * 14;
@@ -2196,6 +2770,14 @@
 
         function interactNearby() {
             if (!gameActive) return;
+
+            // Verifica se há outro jogador próximo para ler a lore
+            const nearPeer = getNearestRemotePlayer(75);
+            if (nearPeer) {
+                openPeerLoreModal(nearPeer);
+                return;
+            }
+
             let closest = null;
             let bestDist = 85;
 
@@ -2286,8 +2868,15 @@
                     }
                 } else if (e.key === 'Escape') {
                     const loreModal = document.getElementById('loreBookModal');
+                    const mpModal = document.getElementById('multiplayerModal');
+                    const peerModal = document.getElementById('peerLoreModal');
                     const dialogBox = document.getElementById('dialogBox');
-                    if (!loreModal.classList.contains('hidden')) {
+                    if (!peerModal.classList.contains('hidden')) {
+                        peerModal.classList.add('hidden');
+                        peerModal.classList.remove('flex');
+                    } else if (!mpModal.classList.contains('hidden')) {
+                        closeMultiplayerModal();
+                    } else if (!loreModal.classList.contains('hidden')) {
                         loreModal.classList.add('hidden');
                         loreModal.classList.remove('flex');
                     } else if (!dialogBox.classList.contains('hidden')) {
@@ -2308,6 +2897,19 @@
             const rect = gameCanvas.getBoundingClientRect();
             const clickX = e.clientX - rect.left + camera.x;
             const clickY = e.clientY - rect.top + camera.y;
+
+            // Verifica se clicou em algum outro jogador conectado para ler a lore dele
+            let clickedPeer = null;
+            Object.values(mpState.remotePlayers).forEach(rp => {
+                if (typeof rp.x === 'number' && Math.hypot(clickX - rp.x, clickY - rp.y) < 34) {
+                    clickedPeer = rp;
+                }
+            });
+            if (clickedPeer) {
+                openPeerLoreModal(clickedPeer);
+                return;
+            }
+
             const dx = clickX - player.x;
             const dy = clickY - player.y;
             if (Math.abs(dx) > Math.abs(dy)) {
@@ -2330,12 +2932,73 @@
         // --- ATUALIZAÇÃO DO MUNDO 2D ---
         function updateGame(dt) {
             if (!gameActive) return;
+
+            // Interpolação suave dos jogadores remotos
+            Object.values(mpState.remotePlayers).forEach(rp => {
+                if (typeof rp.targetX === 'number' && typeof rp.x === 'number') {
+                    rp.x += (rp.targetX - rp.x) * Math.min(1, dt * 14);
+                    rp.y += (rp.targetY - rp.y) * Math.min(1, dt * 14);
+                }
+                rp.walkTime = (rp.walkTime || 0) + (rp.isMoving ? dt : dt * 0.4);
+                if (rp.attackAnim > 0) rp.attackAnim = Math.max(0, rp.attackAnim - dt * 3.2);
+            });
+
+            // Sincronização periódica P2P (20 vezes por segundo)
+            if (mpState.role !== 'solo') {
+                mpState.syncTimer += dt;
+                if (mpState.syncTimer >= 0.05) {
+                    mpState.syncTimer = 0;
+                    broadcastToPeers(buildLocalSyncPacket('state'));
+                }
+
+                if (mpState.role === 'host') {
+                    mpState.enemySyncTimer += dt;
+                    if (mpState.enemySyncTimer >= 0.12) {
+                        mpState.enemySyncTimer = 0;
+                        broadcastToPeers({
+                            type: 'enemies_snapshot',
+                            enemies: enemies.map(e => ({
+                                uid: e.uid,
+                                kind: e.kind,
+                                name: e.name,
+                                x: Math.round(e.x),
+                                y: Math.round(e.y),
+                                hp: Math.ceil(e.hp),
+                                maxHp: e.maxHp,
+                                speed: e.speed,
+                                damage: e.damage,
+                                color: e.color,
+                                radius: e.radius,
+                                aggroRange: e.aggroRange,
+                                xp: e.xp,
+                                gold: e.gold,
+                                isBoss: !!e.isBoss
+                            }))
+                        });
+                    }
+                }
+            }
+
             if (!document.getElementById('loreBookModal').classList.contains('hidden')) return;
+            if (!document.getElementById('multiplayerModal').classList.contains('hidden')) return;
 
             if (player.attackCooldown > 0) player.attackCooldown -= dt;
             if (player.attackAnim > 0) player.attackAnim = Math.max(0, player.attackAnim - dt * 3.2);
             if (player.hurtTimer > 0) player.hurtTimer -= dt;
             if (player.invulnTimer > 0) player.invulnTimer -= dt;
+
+            // Atualiza botão rápido de ler lore aliada quando perto de outro jogador
+            const inspectBtn = document.getElementById('btnInspectNearestPeer');
+            if (inspectBtn) {
+                const nearPeer = getNearestRemotePlayer(130);
+                if (nearPeer) {
+                    inspectBtn.classList.remove('hidden');
+                    inspectBtn.classList.add('flex');
+                } else {
+                    inspectBtn.classList.add('hidden');
+                    inspectBtn.classList.remove('flex');
+                }
+            }
 
             // Movimento do Jogador
             let moveX = 0, moveY = 0;
@@ -2398,7 +3061,7 @@
                 updateGameHUD();
             }
 
-            // Movimento suave dos NPCs amigáveis (Aldeões, Guardas e Fadas)
+            // Movimento suave dos NPCs amigáveis
             friendlyNpcs.forEach(npc => {
                 npc.moveTimer -= dt;
                 if (npc.moveTimer <= 0) {
@@ -2501,57 +3164,82 @@
                 }
                 if (en.hurtTimer > 0) en.hurtTimer -= dt;
 
-                const distToPlayer = Math.hypot(player.x - en.x, player.y - en.y);
-                const aggro = en.aggroRange || 300;
+                if (mpState.role === 'client') {
+                    // Cliente interpola posição recebida do Host
+                    if (typeof en.targetX === 'number') {
+                        en.x += (en.targetX - en.x) * Math.min(1, dt * 12);
+                        en.y += (en.targetY - en.y) * Math.min(1, dt * 12);
+                    }
+                } else {
+                    // Solo ou Host calcula IA mirando o jogador mais próximo na sala
+                    let targetX = player.x;
+                    let targetY = player.y;
+                    let distToPlayer = Math.hypot(player.x - en.x, player.y - en.y);
 
-                if (distToPlayer < aggro && distToPlayer > (en.radius + 10)) {
-                    const ang = Math.atan2(player.y - en.y, player.x - en.x);
-
-                    if (en.kind === 'dragon') {
-                        en.attackCooldown = (en.attackCooldown || 0) - dt;
-                        if (en.attackCooldown <= 0 && distToPlayer < 390) {
-                            en.attackCooldown = 2.1;
-                            for (let spread = -0.22; spread <= 0.22; spread += 0.22) {
-                                enemyProjectiles.push({
-                                    x: en.x + Math.cos(ang) * 35,
-                                    y: en.y + Math.sin(ang) * 35,
-                                    vx: Math.cos(ang + spread) * 280,
-                                    vy: Math.sin(ang + spread) * 280,
-                                    damage: 18,
-                                    life: 1.5
-                                });
+                    Object.values(mpState.remotePlayers).forEach(rp => {
+                        if (typeof rp.x === 'number') {
+                            const d = Math.hypot(rp.x - en.x, rp.y - en.y);
+                            if (d < distToPlayer) {
+                                distToPlayer = d;
+                                targetX = rp.x;
+                                targetY = rp.y;
                             }
                         }
-                    }
+                    });
 
-                    let moveMult = 1;
-                    if (en.kind === 'evil_werewolf') {
-                        en.dashCooldown = (en.dashCooldown || 0) - dt;
-                        if (en.dashCooldown <= 0 && distToPlayer < 210) {
-                            en.dashCooldown = 2.6;
-                            moveMult = 2.6;
+                    const aggro = en.aggroRange || 300;
+
+                    if (distToPlayer < aggro && distToPlayer > (en.radius + 10)) {
+                        const ang = Math.atan2(targetY - en.y, targetX - en.x);
+
+                        if (en.kind === 'dragon') {
+                            en.attackCooldown = (en.attackCooldown || 0) - dt;
+                            if (en.attackCooldown <= 0 && distToPlayer < 390) {
+                                en.attackCooldown = 2.1;
+                                for (let spread = -0.22; spread <= 0.22; spread += 0.22) {
+                                    enemyProjectiles.push({
+                                        x: en.x + Math.cos(ang) * 35,
+                                        y: en.y + Math.sin(ang) * 35,
+                                        vx: Math.cos(ang + spread) * 280,
+                                        vy: Math.sin(ang + spread) * 280,
+                                        damage: 18,
+                                        life: 1.5
+                                    });
+                                }
+                            }
                         }
-                    }
 
-                    en.x += Math.cos(ang) * en.speed * moveMult * dt;
-                    en.y += Math.sin(ang) * en.speed * moveMult * dt;
-                } else {
-                    en.aiTimer -= dt;
-                    if (en.aiTimer <= 0) {
-                        en.aiTimer = 1.5 + Math.random() * 2;
-                        const randAng = Math.random() * Math.PI * 2;
-                        en.dirX = Math.cos(randAng) * 0.4;
-                        en.dirY = Math.sin(randAng) * 0.4;
-                    }
-                    const nextEx = en.x + en.dirX * en.speed * dt;
-                    const nextEy = en.y + en.dirY * en.speed * dt;
-                    if (!en.homeX || Math.hypot(nextEx - en.homeX, nextEy - en.homeY) < 130) {
-                        en.x = Math.max(60, Math.min(WORLD_SIZE - 60, nextEx));
-                        en.y = Math.max(60, Math.min(WORLD_SIZE - 60, nextEy));
+                        let moveMult = 1;
+                        if (en.kind === 'evil_werewolf') {
+                            en.dashCooldown = (en.dashCooldown || 0) - dt;
+                            if (en.dashCooldown <= 0 && distToPlayer < 210) {
+                                en.dashCooldown = 2.6;
+                                moveMult = 2.6;
+                            }
+                        }
+
+                        en.x += Math.cos(ang) * en.speed * moveMult * dt;
+                        en.y += Math.sin(ang) * en.speed * moveMult * dt;
+                    } else {
+                        en.aiTimer -= dt;
+                        if (en.aiTimer <= 0) {
+                            en.aiTimer = 1.5 + Math.random() * 2;
+                            const randAng = Math.random() * Math.PI * 2;
+                            en.dirX = Math.cos(randAng) * 0.4;
+                            en.dirY = Math.sin(randAng) * 0.4;
+                        }
+                        const nextEx = en.x + en.dirX * en.speed * dt;
+                        const nextEy = en.y + en.dirY * en.speed * dt;
+                        if (!en.homeX || Math.hypot(nextEx - en.homeX, nextEy - en.homeY) < 130) {
+                            en.x = Math.max(60, Math.min(WORLD_SIZE - 60, nextEx));
+                            en.y = Math.max(60, Math.min(WORLD_SIZE - 60, nextEy));
+                        }
                     }
                 }
 
-                if (distToPlayer < en.radius + 14 && player.invulnTimer <= 0) {
+                // Dano de contato no jogador local
+                const localDist = Math.hypot(player.x - en.x, player.y - en.y);
+                if (localDist < en.radius + 14 && player.invulnTimer <= 0) {
                     player.hp -= en.damage;
                     player.hurtTimer = 0.25;
                     player.invulnTimer = 0.85;
@@ -2573,12 +3261,13 @@
                 }
             }
 
-            const commonEnemies = enemies.filter(e => e.kind === 'slime' || e.kind === 'skeleton').length;
-            if (commonEnemies < 6) {
-                spawnEnemyWave(4);
+            if (mpState.role !== 'client') {
+                const commonEnemies = enemies.filter(e => e.kind === 'slime' || e.kind === 'skeleton').length;
+                if (commonEnemies < 6) {
+                    spawnEnemyWave(4);
+                }
             }
 
-            // Partículas e textos flutuantes
             for (let i = particles.length - 1; i >= 0; i--) {
                 const pt = particles[i];
                 pt.x += pt.vx * dt;
@@ -2609,7 +3298,6 @@
             gCtx.translate(-camera.x, -camera.y);
 
             // --- BIOMAS E SOLOS ESPECIAIS ---
-            // 1. Extremo Norte: Solo vulcânico/rochoso do Dragão
             gCtx.fillStyle = '#3b2824';
             gCtx.fillRect(40, 40, WORLD_SIZE - 80, 490);
             gCtx.fillStyle = 'rgba(234, 88, 12, 0.14)';
@@ -2617,7 +3305,6 @@
             gCtx.ellipse(1200, 260, 360, 170, 0, 0, Math.PI * 2);
             gCtx.fill();
 
-            // 2. Extremo Oeste: Solo escuro da Floresta Sombria
             gCtx.fillStyle = '#18241e';
             gCtx.fillRect(40, 540, 620, 1220);
             gCtx.fillStyle = 'rgba(15, 23, 42, 0.35)';
@@ -2625,11 +3312,9 @@
             gCtx.ellipse(260, 1200, 210, 260, 0, 0, Math.PI * 2);
             gCtx.fill();
 
-            // 3. Extremo Sul-Oeste: Terra batida da Vila de Orcs
             gCtx.fillStyle = '#4a3b2c';
             gCtx.fillRect(40, 1760, 1120, 600);
 
-            // 4. Extremo Sul-Leste: Prado Verde-Claro Florido das Fadas
             gCtx.fillStyle = '#3a6b43';
             gCtx.fillRect(1200, 1760, 1160, 600);
             gCtx.fillStyle = 'rgba(244, 114, 182, 0.14)';
@@ -2651,7 +3336,6 @@
             gCtx.roundRect(925, 975, 550, 390, 38);
             gCtx.fill();
 
-            // Bordas da floresta ao redor do mundo
             gCtx.strokeStyle = '#16291b';
             gCtx.lineWidth = 40;
             gCtx.strokeRect(20, 20, WORLD_SIZE - 40, WORLD_SIZE - 40);
@@ -2722,6 +3406,13 @@
                 renderList.push({ y: en.y, kind: 'enemy', data: en });
             });
 
+            // Jogadores Remotos (Multiplayer)
+            Object.values(mpState.remotePlayers).forEach(rp => {
+                if (typeof rp.x !== 'number' || !rp.config) return;
+                if (rp.x < camera.x - 100 || rp.x > camera.x + w + 100 || rp.y < camera.y - 100 || rp.y > camera.y + h + 100) return;
+                renderList.push({ y: rp.y, kind: 'remote_player', data: rp });
+            });
+
             renderList.push({ y: player.y, kind: 'player' });
             renderList.sort((a, b) => a.y - b.y);
 
@@ -2741,6 +3432,29 @@
                     gCtx.fillText(npc.name, npc.x + 1, npc.y - 38);
                     gCtx.fillStyle = npc.race === 'fairy' ? '#fbcfe8' : '#bbf7d0';
                     gCtx.fillText(npc.name, npc.x, npc.y - 39);
+                } else if (item.kind === 'remote_player') {
+                    const rp = item.data;
+                    drawHeroSprite(gCtx, rp.x, rp.y, 1.35, rp.config, {
+                        facing: rp.facing || 'down',
+                        walkTime: rp.walkTime || 0,
+                        isMoving: !!rp.isMoving,
+                        attackProgress: rp.attackAnim > 0 ? 1 - rp.attackAnim : 0
+                    });
+                    // Nome & Barra de vida do jogador aliado
+                    const label = `${rp.config.name} (Nv.${rp.level || 1})`;
+                    gCtx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+                    gCtx.textAlign = 'center';
+                    gCtx.fillStyle = 'rgba(0,0,0,0.75)';
+                    gCtx.fillText(label, rp.x + 1, rp.y - 47);
+                    gCtx.fillStyle = '#7dd3fc';
+                    gCtx.fillText(label, rp.x, rp.y - 48);
+
+                    const barW = 36;
+                    const hpRatio = Math.max(0, Math.min(1, (rp.hp || 100) / (rp.maxHp || 100)));
+                    gCtx.fillStyle = 'rgba(0,0,0,0.75)';
+                    gCtx.fillRect(rp.x - barW / 2, rp.y - 43, barW, 4);
+                    gCtx.fillStyle = '#38bdf8';
+                    gCtx.fillRect(rp.x - barW / 2, rp.y - 43, barW * hpRatio, 4);
                 } else if (item.kind === 'enemy') {
                     drawEnemy(gCtx, item.data);
                 } else if (item.kind === 'player') {
@@ -2810,11 +3524,17 @@
 
             // Dica visual de interação [E]
             let promptTarget = null;
-            friendlyNpcs.forEach(npc => {
-                if (Math.hypot(npc.x - player.x, npc.y - player.y) < 85) {
-                    promptTarget = { x: npc.x, y: npc.y - 54, label: '[E] Conversar' };
-                }
-            });
+            const nearPeer = getNearestRemotePlayer(75);
+            if (nearPeer) {
+                promptTarget = { x: nearPeer.x, y: nearPeer.y - 68, label: '[E] Ler Lore' };
+            }
+            if (!promptTarget) {
+                friendlyNpcs.forEach(npc => {
+                    if (Math.hypot(npc.x - player.x, npc.y - player.y) < 85) {
+                        promptTarget = { x: npc.x, y: npc.y - 54, label: '[E] Conversar' };
+                    }
+                });
+            }
             if (!promptTarget) {
                 worldObjects.forEach(obj => {
                     if (!obj.title) return;
@@ -2855,49 +3575,49 @@
 
             mCtx.fillStyle = '#2d4c34';
             mCtx.fillRect(0, 0, mw, mh);
-            // Norte (Dragão)
             mCtx.fillStyle = '#57332b';
             mCtx.fillRect(0, 0, mw, 530 * scale);
-            // Oeste (Floresta Sombria)
             mCtx.fillStyle = '#141f19';
             mCtx.fillRect(0, 530 * scale, 660 * scale, 1230 * scale);
-            // Sul-Oeste (Orcs)
             mCtx.fillStyle = '#5c4632';
             mCtx.fillRect(0, 1760 * scale, 1160 * scale, 640 * scale);
-            // Sul-Leste (Fadas)
             mCtx.fillStyle = '#4ade80';
             mCtx.fillRect(1200 * scale, 1760 * scale, 1200 * scale, 640 * scale);
 
-            // Castelo & Vila no Centro
             mCtx.fillStyle = '#d6d3d1';
             mCtx.fillRect((1200 - 120) * scale, (940 - 50) * scale, 240 * scale, 100 * scale);
 
-            // Dragão
             if (enemies.some(e => e.kind === 'dragon')) {
                 mCtx.fillStyle = '#ef4444';
                 mCtx.beginPath();
                 mCtx.arc(1200 * scale, 260 * scale, 4, 0, Math.PI * 2);
                 mCtx.fill();
             }
-            // Homem Lobo
             if (enemies.some(e => e.kind === 'evil_werewolf')) {
                 mCtx.fillStyle = '#a855f7';
                 mCtx.beginPath();
                 mCtx.arc(260 * scale, 1200 * scale, 3.5, 0, Math.PI * 2);
                 mCtx.fill();
             }
-            // Vila Orc
             mCtx.fillStyle = '#f97316';
             mCtx.beginPath();
             mCtx.arc(780 * scale, 2100 * scale, 3.5, 0, Math.PI * 2);
             mCtx.fill();
-            // Campo das Fadas
             mCtx.fillStyle = '#f472b6';
             mCtx.beginPath();
             mCtx.arc(1620 * scale, 2100 * scale, 3.5, 0, Math.PI * 2);
             mCtx.fill();
 
-            // Jogador
+            // Jogadores aliados no minimapa
+            Object.values(mpState.remotePlayers).forEach(rp => {
+                if (typeof rp.x !== 'number') return;
+                mCtx.fillStyle = '#38bdf8';
+                mCtx.beginPath();
+                mCtx.arc(rp.x * scale, rp.y * scale, 3.2, 0, Math.PI * 2);
+                mCtx.fill();
+            });
+
+            // Jogador local
             mCtx.fillStyle = '#facc15';
             mCtx.strokeStyle = '#000';
             mCtx.lineWidth = 1.2;
@@ -3357,7 +4077,7 @@
             ctx.restore();
         }
 
-        // --- 8. LOOP PRINCIPAL DE ANIMAÇÃO ---
+        // --- 9. LOOP PRINCIPAL DE ANIMAÇÃO ---
         let lastFrameTime = performance.now();
         function mainLoop(now) {
             const dt = Math.min(0.05, (now - lastFrameTime) / 1000);
@@ -3372,6 +4092,7 @@
 
         function bootstrap() {
             initCreatorUI();
+            updateMultiplayerUI();
             requestAnimationFrame(mainLoop);
         }
 
