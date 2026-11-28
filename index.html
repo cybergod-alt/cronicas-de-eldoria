@@ -462,6 +462,9 @@
                     <button id="btnOpenLoreBook" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-bold flex items-center gap-1.5 border-amber-400/70">
                         <span>📖</span> <span class="hidden sm:inline">Livro de Lore</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[L]</span>
                     </button>
+                    <button id="btnRestVillage" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5 border-emerald-400/60 text-emerald-200" title="Voltar à Vila Central e Restaurar Vida">
+                        <span>🏕️</span> <span class="hidden sm:inline">Vila / Curar</span>
+                    </button>
                     <button id="btnBackToCreator" type="button" class="btn-rpg px-2.5 sm:px-3 py-2 rounded-xl text-xs sm:text-sm font-semibold flex items-center gap-1.5">
                         <span>✏️</span> <span class="hidden sm:inline">Criador</span> <span class="text-[10px] bg-black/40 px-1.5 py-0.5 rounded text-amber-300">[ESC]</span>
                     </button>
@@ -507,6 +510,10 @@
                     <button id="btnCloseDialog" type="button" class="text-xs font-bold bg-amber-900/15 hover:bg-amber-900/25 px-2 py-0.5 rounded text-amber-950">Fechar</button>
                 </div>
                 <p id="dialogText" class="text-sm text-stone-900 leading-relaxed"></p>
+                <div id="dialogActionArea" class="hidden mt-3 pt-2.5 border-t border-amber-900/20 flex flex-wrap items-center justify-between gap-2">
+                    <span id="dialogActionInfo" class="text-xs font-bold text-amber-950"></span>
+                    <button id="btnDialogAction" type="button" class="btn-emerald px-3.5 py-1.5 rounded-xl text-xs font-bold cursor-pointer"></button>
+                </div>
             </div>
 
             <!-- CONTROLES TOUCH PARA CELULAR / TABLET -->
@@ -686,6 +693,17 @@
             { id: 'daggers', name: 'Adagas Gêmeas', icon: '🔪', type: 'melee', damage: 18, cooldown: 0.20, range: 42, desc: 'Ataques velozes em sequência' }
         ];
 
+        function getActiveWeaponStats(weaponId = heroConfig.weapon, isSilver = !!heroConfig.silverWeapon) {
+            const base = WEAPON_STYLES.find(w => w.id === weaponId) || WEAPON_STYLES[0];
+            if (!isSilver) return base;
+            return {
+                ...base,
+                name: `${base.name} de Prata`,
+                damage: base.damage * 2,
+                isSilver: true
+            };
+        }
+
         // --- 2. ESTADO DO PERSONAGEM ATUAL ---
         let heroConfig = {
             name: 'Alistair',
@@ -697,6 +715,7 @@
             outfit: 'tunic',
             outfitColor: 'forest',
             weapon: 'sword',
+            silverWeapon: false,
             title: 'O Andarilho das Cinzas',
             lore: 'Nascido nas fronteiras nebulosas de Valen, aprendeu cedo que aço e coragem valem mais que promessas de reis. Carrega consigo uma antiga relíquia de família e parte rumo às terras de Eldoria em busca da verdade sobre o desaparecimento de sua ordem.',
             journal: [
@@ -720,6 +739,45 @@
         }
 
         // --- 4. RENDERIZADOR DE PERSONAGEM 2D ---
+        function shiftHexColor(hex, amount) {
+            if (!hex || typeof hex !== 'string' || !hex.startsWith('#')) return '#555555';
+            let clean = hex.slice(1);
+            if (clean.length === 3) clean = clean.split('').map(c => c + c).join('');
+            const num = parseInt(clean, 16);
+            if (isNaN(num)) return '#555555';
+            const r = Math.max(0, Math.min(255, (num >> 16) + amount));
+            const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amount));
+            const b = Math.max(0, Math.min(255, (num & 0xff) + amount));
+            return `#${((1 << 24) + (r << 16) + (g << 8) + b).toString(16).slice(1)}`;
+        }
+
+        function resolveSkinColor(skinVal) {
+            const preset = SKIN_TONES.find(s => s.id === skinVal);
+            if (preset) return preset;
+            if (typeof skinVal === 'string' && skinVal.startsWith('#')) {
+                return { id: skinVal, name: 'Personalizada', hex: skinVal, shadow: shiftHexColor(skinVal, -36) };
+            }
+            return SKIN_TONES[1];
+        }
+
+        function resolveHairColor(hairVal) {
+            const preset = HAIR_COLORS.find(h => h.id === hairVal);
+            if (preset) return preset;
+            if (typeof hairVal === 'string' && hairVal.startsWith('#')) {
+                return { id: hairVal, name: 'Personalizada', hex: hairVal };
+            }
+            return HAIR_COLORS[1];
+        }
+
+        function resolveOutfitColor(outfitVal) {
+            const preset = OUTFIT_COLORS.find(o => o.id === outfitVal);
+            if (preset) return preset;
+            if (typeof outfitVal === 'string' && outfitVal.startsWith('#')) {
+                return { id: outfitVal, name: 'Personalizada', main: outfitVal, accent: shiftHexColor(outfitVal, 55) };
+            }
+            return OUTFIT_COLORS[0];
+        }
+
         function drawHeroSprite(ctx, x, y, scale, config, state = {}) {
             const {
                 facing = 'down',
@@ -730,9 +788,9 @@
             } = state;
 
             const race = config.race || 'human';
-            const skin = SKIN_TONES.find(s => s.id === config.skin) || SKIN_TONES[1];
-            const hairCol = HAIR_COLORS.find(h => h.id === config.hairColor) || HAIR_COLORS[1];
-            const outfitCol = OUTFIT_COLORS.find(o => o.id === config.outfitColor) || OUTFIT_COLORS[0];
+            const skin = resolveSkinColor(config.skin);
+            const hairCol = resolveHairColor(config.hairColor);
+            const outfitCol = resolveOutfitColor(config.outfitColor);
             const isFemale = config.gender === 'female';
             const isDress = config.outfit === 'royal_dress' || config.outfit === 'elven_dress' || config.outfit === 'arcane_dress';
 
@@ -1158,7 +1216,7 @@
             }
 
             // --- BRAÇOS E ARMA EQUIPADA ---
-            drawHeroWeaponAndArms(ctx, config.weapon, skin.hex, facing, attackProgress);
+            drawHeroWeaponAndArms(ctx, config.weapon, skin.hex, facing, attackProgress, !!config.silverWeapon);
 
             ctx.restore(); // Fim do bob do tronco
 
@@ -1180,7 +1238,7 @@
             ctx.restore();
         }
 
-        function drawHeroWeaponAndArms(ctx, weaponId, skinHex, facing, attackProgress) {
+        function drawHeroWeaponAndArms(ctx, weaponId, skinHex, facing, attackProgress, isSilver = false) {
             ctx.save();
 
             let baseAngle = 0;
@@ -1215,12 +1273,17 @@
             ctx.arc(0, 0, 3.8, 0, Math.PI * 2);
             ctx.fill();
 
+            if (isSilver) {
+                ctx.shadowColor = '#e0f2fe';
+                ctx.shadowBlur = 7;
+            }
+
             if (weaponId === 'sword') {
-                ctx.fillStyle = '#5c3a21';
+                ctx.fillStyle = isSilver ? '#cbd5e1' : '#5c3a21';
                 ctx.fillRect(0, -2, 7, 4);
-                ctx.fillStyle = '#d4af37';
+                ctx.fillStyle = isSilver ? '#38bdf8' : '#d4af37';
                 ctx.fillRect(6, -6, 3, 12);
-                ctx.fillStyle = '#dce4ec';
+                ctx.fillStyle = isSilver ? '#ffffff' : '#dce4ec';
                 ctx.beginPath();
                 ctx.moveTo(9, -3);
                 ctx.lineTo(28, -2);
@@ -1230,23 +1293,23 @@
                 ctx.closePath();
                 ctx.fill();
             } else if (weaponId === 'staff') {
-                ctx.fillStyle = '#6e472b';
+                ctx.fillStyle = isSilver ? '#e2e8f0' : '#6e472b';
                 ctx.fillRect(-6, -2, 34, 4);
-                ctx.fillStyle = '#38bdf8';
+                ctx.fillStyle = isSilver ? '#ffffff' : '#38bdf8';
                 ctx.beginPath();
                 ctx.arc(30, 0, 5.5, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#e0f2fe';
+                ctx.fillStyle = isSilver ? '#7dd3fc' : '#e0f2fe';
                 ctx.beginPath();
                 ctx.arc(29, -1.5, 2, 0, Math.PI * 2);
                 ctx.fill();
             } else if (weaponId === 'bow') {
-                ctx.strokeStyle = '#855834';
+                ctx.strokeStyle = isSilver ? '#f1f5f9' : '#855834';
                 ctx.lineWidth = 3;
                 ctx.beginPath();
                 ctx.arc(4, 0, 14, -Math.PI * 0.45, Math.PI * 0.45);
                 ctx.stroke();
-                ctx.strokeStyle = '#e5e7eb';
+                ctx.strokeStyle = isSilver ? '#7dd3fc' : '#e5e7eb';
                 ctx.lineWidth = 1;
                 ctx.beginPath();
                 ctx.moveTo(6, -13);
@@ -1254,9 +1317,9 @@
                 ctx.lineTo(6, 13);
                 ctx.stroke();
             } else if (weaponId === 'axe') {
-                ctx.fillStyle = '#5c3a21';
+                ctx.fillStyle = isSilver ? '#cbd5e1' : '#5c3a21';
                 ctx.fillRect(-4, -2, 30, 4);
-                ctx.fillStyle = '#9ca3af';
+                ctx.fillStyle = isSilver ? '#ffffff' : '#9ca3af';
                 ctx.beginPath();
                 ctx.moveTo(20, -2);
                 ctx.lineTo(27, -11);
@@ -1265,9 +1328,9 @@
                 ctx.closePath();
                 ctx.fill();
             } else if (weaponId === 'daggers') {
-                ctx.fillStyle = '#333';
+                ctx.fillStyle = isSilver ? '#94a3b8' : '#333';
                 ctx.fillRect(0, -1.5, 5, 3);
-                ctx.fillStyle = '#e2e8f0';
+                ctx.fillStyle = isSilver ? '#ffffff' : '#e2e8f0';
                 ctx.beginPath();
                 ctx.moveTo(5, -2.5);
                 ctx.lineTo(18, 0);
@@ -1325,6 +1388,17 @@
                 };
                 skinContainer.appendChild(btn);
             });
+            const skinCustomWrap = document.createElement('label');
+            skinCustomWrap.title = 'Escolher qualquer cor na paleta';
+            skinCustomWrap.dataset.customSkin = 'true';
+            skinCustomWrap.className = 'w-8 h-8 rounded-full border-2 border-stone-700 transition transform hover:scale-110 cursor-pointer flex items-center justify-center relative overflow-hidden shadow-inner';
+            skinCustomWrap.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+            skinCustomWrap.innerHTML = `<span class="bg-black/65 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center pointer-events-none">+</span><input type="color" id="customSkinPicker" value="#eab996" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">`;
+            skinCustomWrap.querySelector('input').addEventListener('input', (e) => {
+                heroConfig.skin = e.target.value;
+                updateSelectorStates();
+            });
+            skinContainer.appendChild(skinCustomWrap);
 
             const hairStyleContainer = document.getElementById('hairStyles');
             hairStyleContainer.innerHTML = '';
@@ -1356,6 +1430,17 @@
                 };
                 hairColContainer.appendChild(btn);
             });
+            const hairCustomWrap = document.createElement('label');
+            hairCustomWrap.title = 'Escolher qualquer cor de cabelo na paleta';
+            hairCustomWrap.dataset.customHairColor = 'true';
+            hairCustomWrap.className = 'w-7 h-7 rounded-full border-2 border-stone-700 transition transform hover:scale-110 cursor-pointer flex items-center justify-center relative overflow-hidden shadow-inner';
+            hairCustomWrap.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+            hairCustomWrap.innerHTML = `<span class="bg-black/65 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center pointer-events-none">+</span><input type="color" id="customHairPicker" value="#5c3821" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">`;
+            hairCustomWrap.querySelector('input').addEventListener('input', (e) => {
+                heroConfig.hairColor = e.target.value;
+                updateSelectorStates();
+            });
+            hairColContainer.appendChild(hairCustomWrap);
 
             const outfitContainer = document.getElementById('outfitStyles');
             outfitContainer.innerHTML = '';
@@ -1387,6 +1472,17 @@
                 };
                 outfitColContainer.appendChild(btn);
             });
+            const outfitCustomWrap = document.createElement('label');
+            outfitCustomWrap.title = 'Escolher qualquer cor de traje na paleta';
+            outfitCustomWrap.dataset.customOutfitColor = 'true';
+            outfitCustomWrap.className = 'w-7 h-7 rounded-full border-2 border-stone-700 transition transform hover:scale-110 cursor-pointer flex items-center justify-center relative overflow-hidden shadow-inner';
+            outfitCustomWrap.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+            outfitCustomWrap.innerHTML = `<span class="bg-black/65 text-white text-[10px] font-bold w-4 h-4 rounded-full flex items-center justify-center pointer-events-none">+</span><input type="color" id="customOutfitPicker" value="#286648" class="opacity-0 absolute inset-0 w-full h-full cursor-pointer">`;
+            outfitCustomWrap.querySelector('input').addEventListener('input', (e) => {
+                heroConfig.outfitColor = e.target.value;
+                updateSelectorStates();
+            });
+            outfitColContainer.appendChild(outfitCustomWrap);
 
             const weaponContainer = document.getElementById('weaponStyles');
             weaponContainer.innerHTML = '';
@@ -1404,6 +1500,7 @@
                 `;
                 btn.onclick = () => {
                     heroConfig.weapon = w.id;
+                    heroConfig.silverWeapon = false;
                     previewAttackTimer = 1.0;
                     updateSelectorStates();
                 };
@@ -1452,6 +1549,7 @@
         function updateSelectorStates() {
             document.querySelectorAll('[data-race]').forEach(el => el.classList.toggle('active', el.dataset.race === heroConfig.race));
 
+            const isCustomSkin = typeof heroConfig.skin === 'string' && heroConfig.skin.startsWith('#');
             document.querySelectorAll('[data-skin]').forEach(el => {
                 const active = el.dataset.skin === heroConfig.skin;
                 el.classList.toggle('border-amber-300', active);
@@ -1460,9 +1558,25 @@
                 el.classList.toggle('scale-110', active);
                 el.classList.toggle('border-stone-700', !active);
             });
+            const customSkinBtn = document.querySelector('[data-custom-skin]');
+            if (customSkinBtn) {
+                customSkinBtn.classList.toggle('border-amber-300', isCustomSkin);
+                customSkinBtn.classList.toggle('ring-2', isCustomSkin);
+                customSkinBtn.classList.toggle('ring-amber-400/60', isCustomSkin);
+                customSkinBtn.classList.toggle('scale-110', isCustomSkin);
+                customSkinBtn.classList.toggle('border-stone-700', !isCustomSkin);
+                if (isCustomSkin) {
+                    customSkinBtn.style.background = heroConfig.skin;
+                    const inp = customSkinBtn.querySelector('input');
+                    if (inp) inp.value = heroConfig.skin;
+                } else {
+                    customSkinBtn.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+                }
+            }
 
             document.querySelectorAll('[data-hair-style]').forEach(el => el.classList.toggle('active', el.dataset.hairStyle === heroConfig.hairStyle));
             
+            const isCustomHair = typeof heroConfig.hairColor === 'string' && heroConfig.hairColor.startsWith('#');
             document.querySelectorAll('[data-hair-color]').forEach(el => {
                 const active = el.dataset.hairColor === heroConfig.hairColor;
                 el.classList.toggle('border-amber-300', active);
@@ -1471,9 +1585,25 @@
                 el.classList.toggle('scale-110', active);
                 el.classList.toggle('border-stone-700', !active);
             });
+            const customHairBtn = document.querySelector('[data-custom-hair-color]');
+            if (customHairBtn) {
+                customHairBtn.classList.toggle('border-amber-300', isCustomHair);
+                customHairBtn.classList.toggle('ring-2', isCustomHair);
+                customHairBtn.classList.toggle('ring-amber-400/60', isCustomHair);
+                customHairBtn.classList.toggle('scale-110', isCustomHair);
+                customHairBtn.classList.toggle('border-stone-700', !isCustomHair);
+                if (isCustomHair) {
+                    customHairBtn.style.background = heroConfig.hairColor;
+                    const inp = customHairBtn.querySelector('input');
+                    if (inp) inp.value = heroConfig.hairColor;
+                } else {
+                    customHairBtn.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+                }
+            }
 
             document.querySelectorAll('[data-outfit]').forEach(el => el.classList.toggle('active', el.dataset.outfit === heroConfig.outfit));
             
+            const isCustomOutfit = typeof heroConfig.outfitColor === 'string' && heroConfig.outfitColor.startsWith('#');
             document.querySelectorAll('[data-outfit-color]').forEach(el => {
                 const active = el.dataset.outfitColor === heroConfig.outfitColor;
                 el.classList.toggle('border-amber-300', active);
@@ -1482,6 +1612,21 @@
                 el.classList.toggle('scale-110', active);
                 el.classList.toggle('border-stone-700', !active);
             });
+            const customOutfitBtn = document.querySelector('[data-custom-outfit-color]');
+            if (customOutfitBtn) {
+                customOutfitBtn.classList.toggle('border-amber-300', isCustomOutfit);
+                customOutfitBtn.classList.toggle('ring-2', isCustomOutfit);
+                customOutfitBtn.classList.toggle('ring-amber-400/60', isCustomOutfit);
+                customOutfitBtn.classList.toggle('scale-110', isCustomOutfit);
+                customOutfitBtn.classList.toggle('border-stone-700', !isCustomOutfit);
+                if (isCustomOutfit) {
+                    customOutfitBtn.style.background = heroConfig.outfitColor;
+                    const inp = customOutfitBtn.querySelector('input');
+                    if (inp) inp.value = heroConfig.outfitColor;
+                } else {
+                    customOutfitBtn.style.background = 'conic-gradient(from 0deg, #ef4444, #eab308, #22c55e, #06b6d4, #3b82f6, #a855f7, #ef4444)';
+                }
+            }
 
             document.querySelectorAll('[data-weapon]').forEach(el => el.classList.toggle('active', el.dataset.weapon === heroConfig.weapon));
             document.querySelectorAll('.gender-btn').forEach(el => el.classList.toggle('active', el.dataset.gender === heroConfig.gender));
@@ -1593,6 +1738,7 @@
                     row.querySelector('.load-btn').onclick = () => {
                         heroConfig = JSON.parse(JSON.stringify(hero));
                         if (!heroConfig.race) heroConfig.race = 'human';
+                        if (typeof heroConfig.silverWeapon !== 'boolean') heroConfig.silverWeapon = false;
                         if (!heroConfig.journal) heroConfig.journal = [];
                         document.getElementById('charName').value = heroConfig.name;
                         document.getElementById('charTitle').value = heroConfig.title;
@@ -1739,6 +1885,7 @@
                     outfit: heroConfig.outfit,
                     outfitColor: heroConfig.outfitColor,
                     weapon: heroConfig.weapon,
+                    silverWeapon: !!heroConfig.silverWeapon,
                     title: heroConfig.title,
                     lore: heroConfig.lore
                 },
@@ -1786,7 +1933,10 @@
                             aggroRange: e.aggroRange,
                             xp: e.xp,
                             gold: e.gold,
-                            isBoss: !!e.isBoss
+                            isBoss: !!e.isBoss,
+                            isDead: !!e.isDead,
+                            respawnTimer: e.respawnTimer || 0,
+                            masterUid: e.masterUid || null
                         }))
                     });
                 }
@@ -1843,14 +1993,14 @@
                     // Cliente causou dano em um inimigo -> Host aplica dano oficial
                     if (mpState.role === 'host') {
                         const targetEn = enemies.find(e => e.uid === data.uid);
-                        if (targetEn && targetEn.hp > 0) {
+                        if (targetEn && targetEn.hp > 0 && !targetEn.isDead) {
                             damageEnemy(targetEn, data.dmg, data.pushX || 0, data.pushY || 0, true);
                         }
                     }
                 } else if (data.type === 'enemies_snapshot' && mpState.role === 'client') {
                     if (Array.isArray(data.enemies)) {
                         const incomingMap = new Map(data.enemies.map(e => [e.uid, e]));
-                        // Remove mortos
+                        // Remove inimigos que não existem mais
                         enemies = enemies.filter(e => incomingMap.has(e.uid));
                         data.enemies.forEach(inc => {
                             let localEn = enemies.find(e => e.uid === inc.uid);
@@ -1870,6 +2020,8 @@
                                 if (localEn.hp > inc.hp) localEn.hurtTimer = 0.15;
                                 localEn.hp = inc.hp;
                                 localEn.maxHp = inc.maxHp;
+                                localEn.isDead = !!inc.isDead;
+                                localEn.respawnTimer = inc.respawnTimer || 0;
                             }
                         });
                     }
@@ -2126,6 +2278,7 @@
         function getRegionAt(x, y) {
             if (y < 540) return { id: 'north', name: '🔥 Covil do Dragão (Norte)' };
             if (x < 680 && y >= 540 && y <= 1780) return { id: 'west', name: '🌑 Floresta Sombria (Oeste)' };
+            if (x > 1760 && y >= 540 && y <= 1760) return { id: 'east_cemetery', name: '⚰️ Cemitério Sombrio (Leste)' };
             if (y > 1750 && x < 1200) return { id: 'south_orc', name: '🪓 Vila dos Orcs (Sul)' };
             if (y > 1750 && x >= 1200) return { id: 'south_fairy', name: '🌸 Campo das Fadas (Sul)' };
             if (Math.hypot(x - 1200, y - 1150) < 480) return { id: 'center', name: '🏰 Castelo & Vila Central' };
@@ -2143,7 +2296,7 @@
             decorTiles = [];
             enemyUidCounter = 1;
 
-            for (let i = 0; i < 360; i++) {
+            for (let i = 0; i < 380; i++) {
                 const dx = 70 + Math.random() * (WORLD_SIZE - 140);
                 const dy = 70 + Math.random() * (WORLD_SIZE - 140);
                 const reg = getRegionAt(dx, dy).id;
@@ -2160,6 +2313,13 @@
                     });
                 } else if (reg === 'west') {
                     decorTiles.push({ x: dx, y: dy, type: 'dark_grass', color: '#1e1b4b' });
+                } else if (reg === 'east_cemetery') {
+                    decorTiles.push({
+                        x: dx,
+                        y: dy,
+                        type: Math.random() < 0.45 ? 'wisp' : 'bone_shard',
+                        color: Math.random() < 0.5 ? '#a855f7' : '#34d399'
+                    });
                 } else {
                     decorTiles.push({
                         x: dx,
@@ -2220,7 +2380,7 @@
                 radius: 16,
                 solid: true,
                 title: 'Mapa das Terras de Eldoria',
-                message: '⬆️ Norte: Pico Ardente do Dragão • ⬇️ Sul-Oeste: Vila dos Orcs • ⬇️ Sul-Leste: Campo Florido das Fadas • ⬅️ Oeste: Floresta Sombria do Homem Lobo.'
+                message: '⬆️ Norte: Pico Ardente do Dragão • ⬇️ Sul-Oeste: Vila dos Orcs • ⬇️ Sul-Leste: Campo das Fadas • ⬅️ Oeste: Floresta do Homem Lobo • ➡️ Leste: Cemitério do Necromante.'
             });
 
             const villageTents = [
@@ -2249,9 +2409,12 @@
                 { name: 'Guarda Real Elena', homeX: 1115, homeY: 1055, race: 'human', gender: 'female', skin: 'porcelain', hairStyle: 'ponytail', hairColor: 'blonde', outfit: 'knight', outfitColor: 'royal',
                   dialog: 'Mantenho vigilância nos portões do castelo. Se precisar descansar, beba água do poço central!' },
                 { name: 'Mercadora Lyra', homeX: 1390, homeY: 1145, race: 'elf', gender: 'female', skin: 'porcelain', hairStyle: 'long', hairColor: 'auburn', outfit: 'elven_dress', outfitColor: 'forest',
-                  dialog: 'Minhas irmãs fadas vivem no campo florido ao sudeste. Elas adoram visitantes gentis!' },
+                  dialog: 'Minhas irmãs fadas vivem no campo florido ao sudeste. Já ao leste, o Cemitério Sombrio foi tomado por um Necromante!' },
                 { name: 'Ferreiro Borin', homeX: 1015, homeY: 1140, race: 'human', gender: 'male', skin: 'bronze', hairStyle: 'short', hairColor: 'black', outfit: 'tunic', outfitColor: 'shadow',
                   dialog: 'Sua arma parece bem equilibrada! Tenha cuidado se seguir rumo à vila dos Orcs no sul.' },
+                { name: 'Mestre Armeiro Vaelen (Prata)', homeX: 1145, homeY: 1185, race: 'human', gender: 'male', skin: 'warm', hairStyle: 'short', hairColor: 'silver', outfit: 'knight', outfitColor: 'ivory',
+                  isSilverVendor: true,
+                  dialog: 'Forjo armas lendárias de prata pura! Posso aprimorar sua arma atual para a versão de Prata com o DOBRO de dano por 500 moedas.' },
                 { name: 'Dama Clarisse', homeX: 1385, homeY: 1285, race: 'human', gender: 'female', skin: 'olive', hairStyle: 'braid', hairColor: 'brown', outfit: 'royal_dress', outfitColor: 'crimson',
                   dialog: 'Que dia lindo na praça! É bom ver alguém com tanta presença caminhando pela vila.' },
                 { name: 'Bardo Finn', homeX: 1035, homeY: 1285, race: 'elf', gender: 'male', skin: 'warm', hairStyle: 'long', hairColor: 'blonde', outfit: 'noble', outfitColor: 'amethyst',
@@ -2288,8 +2451,8 @@
                 y: 260,
                 homeX: 1200,
                 homeY: 260,
-                hp: 420,
-                maxHp: 420,
+                hp: 950,
+                maxHp: 950,
                 speed: 95,
                 damage: 26,
                 color: '#dc2626',
@@ -2339,7 +2502,7 @@
                 { x: 870, y: 2030, name: 'Bruto Orc', hp: 110, dmg: 20, spd: 108, isChief: false },
                 { x: 710, y: 2150, name: 'Batedor Orc', hp: 85, dmg: 16, spd: 130, isChief: false },
                 { x: 890, y: 2140, name: 'Guerreiro Orc', hp: 95, dmg: 18, spd: 115, isChief: false },
-                { x: 780, y: 2220, name: 'Grommash, Chefe Orc', hp: 210, dmg: 25, spd: 122, isChief: true }
+                { x: 780, y: 2220, name: 'Grommash, Chefe Orc', hp: 520, dmg: 25, spd: 122, isChief: true }
             ];
             orcSpawns.forEach(o => {
                 enemies.push({
@@ -2435,8 +2598,8 @@
                 y: 1200,
                 homeX: 260,
                 homeY: 1200,
-                hp: 260,
-                maxHp: 260,
+                hp: 650,
+                maxHp: 650,
                 speed: 175,
                 damage: 24,
                 color: '#27272a',
@@ -2452,10 +2615,133 @@
                 isBoss: true
             });
 
+            // 4B. EXTREMIDADE LESTE (x: 2140, y: 1200): CEMITÉRIO SOMBRIO & MAGO NECROMANTE
+            // Grades de ferro antigas na entrada oeste do cemitério (deixando passagem central aberta)
+            for (let fy = 620; fy <= 1720; fy += 70) {
+                if (Math.abs(fy - 1200) < 95) continue;
+                worldObjects.push({ type: 'iron_fence', x: 1785, y: fy, radius: 14, solid: true });
+            }
+
+            // Mausoléu / Altar Sombrio ao fundo do cemitério
+            worldObjects.push({
+                type: 'mausoleum',
+                x: 2260,
+                y: 1200,
+                radius: 44,
+                solid: true,
+                title: 'Altar do Mausoléu Profanado',
+                message: 'Runas púrpuras pulsam sobre a pedra fria. Enquanto Malakor viver, os mortos deste cemitério não conhecerão descanso.'
+            });
+
+            // Lápides, cruzes tortas, árvores secas e fogos-fátuos
+            const gravestones = [
+                { x: 1870, y: 840, t: 'gravestone' }, { x: 1980, y: 780, t: 'cross_grave' },
+                { x: 2110, y: 820, t: 'gravestone' }, { x: 2220, y: 760, t: 'dead_tree' },
+                { x: 1860, y: 1020, t: 'cross_grave' }, { x: 1960, y: 970, t: 'gravestone' },
+                { x: 2080, y: 940, t: 'dead_tree' }, { x: 2210, y: 960, t: 'gravestone' },
+                { x: 1860, y: 1380, t: 'gravestone' }, { x: 1960, y: 1430, t: 'cross_grave' },
+                { x: 2080, y: 1460, t: 'dead_tree' }, { x: 2210, y: 1440, t: 'gravestone' },
+                { x: 1870, y: 1580, t: 'cross_grave' }, { x: 1990, y: 1620, t: 'gravestone' },
+                { x: 2120, y: 1600, t: 'gravestone' }, { x: 2240, y: 1630, t: 'dead_tree' },
+                { x: 1830, y: 690, t: 'dead_tree' }, { x: 1830, y: 1690, t: 'dead_tree' }
+            ];
+            gravestones.forEach((g, idx) => {
+                worldObjects.push({
+                    type: g.t,
+                    x: g.x,
+                    y: g.y,
+                    radius: g.t === 'dead_tree' ? 22 : 16,
+                    solid: true,
+                    title: g.t === 'dead_tree' ? null : 'Lápide Antiga',
+                    message: g.t === 'dead_tree' ? null : `Inscrição desgastada pelo tempo (#${idx + 1}): "Aqui jaz um antigo guardião de Eldoria."`
+                });
+            });
+
+            // Tochas de Fogo-Fátuo (chamas verde-roxas)
+            const wispBraziers = [
+                { x: 1810, y: 1095 }, { x: 1810, y: 1305 },
+                { x: 2140, y: 1060 }, { x: 2140, y: 1340 }
+            ];
+            wispBraziers.forEach(wb => {
+                worldObjects.push({
+                    type: 'soul_brazier',
+                    x: wb.x,
+                    y: wb.y,
+                    radius: 15,
+                    solid: true,
+                    title: 'Braseiro de Fogo-Fátuo',
+                    message: 'Chamas espectrais verde-púrpuras ardem sem emitir calor, alimentadas pela magia do Necromante.'
+                });
+            });
+
+            // Chefe: Malakor, o Mago Necromante
+            const necroUid = `boss_necromancer_${enemyUidCounter++}`;
+            enemies.push({
+                uid: necroUid,
+                kind: 'necromancer',
+                name: 'Malakor, o Mago Necromante',
+                x: 2180,
+                y: 1200,
+                homeX: 2180,
+                homeY: 1200,
+                hp: 750,
+                maxHp: 750,
+                speed: 78,
+                damage: 20,
+                color: '#7e22ce',
+                radius: 24,
+                aggroRange: 390,
+                xp: 220,
+                gold: 130,
+                hurtTimer: 0,
+                aiTimer: 0,
+                attackCooldown: 1.6,
+                castAnimTimer: 0,
+                dirX: 0,
+                dirY: 0,
+                isBoss: true
+            });
+
+            // 5 Esqueletos Guardiões sob comando de Malakor (ressuscitam em 5s enquanto o mago viver)
+            const necroSkeletonSpawns = [
+                { x: 1930, y: 1080, name: 'Esqueleto Guardião' },
+                { x: 1930, y: 1320, name: 'Esqueleto Guardião' },
+                { x: 2030, y: 1200, name: 'Esqueleto Sentinela' },
+                { x: 2100, y: 1010, name: 'Esqueleto Ossário' },
+                { x: 2100, y: 1390, name: 'Esqueleto Ossário' }
+            ];
+            necroSkeletonSpawns.forEach(sk => {
+                enemies.push({
+                    uid: `necro_skel_${enemyUidCounter++}`,
+                    kind: 'necro_skeleton',
+                    name: sk.name,
+                    x: sk.x,
+                    y: sk.y,
+                    homeX: sk.x,
+                    homeY: sk.y,
+                    hp: 75,
+                    maxHp: 75,
+                    speed: 122,
+                    damage: 16,
+                    color: '#a855f7',
+                    radius: 18,
+                    aggroRange: 310,
+                    xp: 30,
+                    gold: 12,
+                    hurtTimer: 0,
+                    aiTimer: Math.random() * 2,
+                    dirX: 0,
+                    dirY: 0,
+                    masterUid: necroUid,
+                    isDead: false,
+                    respawnTimer: 0
+                });
+            });
+
             // 5. BAÚS DE TESOURO & NATUREZA INTERMEDIÁRIA
             const chestCoords = [
                 { x: 1580, y: 520, gold: 45, msg: 'Você encontrou um baú esquecido perto das montanhas do norte! +45 ouro.' },
-                { x: 1960, y: 1350, gold: 40, msg: 'Um baú escondido entre os carvalhos do leste! +40 ouro.' },
+                { x: 2290, y: 840, gold: 70, msg: 'Relicário funerário escondido nas sombras do Cemitério Leste! +70 ouro.' },
                 { x: 2050, y: 2210, gold: 55, msg: 'Presente encantado escondido entre as flores gigantes das fadas! +55 ouro.' },
                 { x: 160, y: 1480, gold: 65, msg: 'Baú antigo coberto de musgo na Floresta Sombria! +65 ouro.' }
             ];
@@ -2509,7 +2795,8 @@
                     attempts < 25 &&
                     (Math.hypot(ex - player.x, ey - player.y) < 350 ||
                      Math.hypot(ex - 1200, ey - 1150) < 480 ||
-                     getRegionAt(ex, ey).id === 'south_fairy')
+                     getRegionAt(ex, ey).id === 'south_fairy' ||
+                     getRegionAt(ex, ey).id === 'east_cemetery')
                 );
 
                 const tpl = types[Math.floor(Math.random() * types.length)];
@@ -2534,6 +2821,7 @@
             heroConfig.name = document.getElementById('charName').value.trim() || 'Alistair';
             heroConfig.title = document.getElementById('charTitle').value.trim() || 'O Andarilho';
             heroConfig.lore = document.getElementById('charLore').value.trim() || 'Um viajante em busca de seu destino nas terras de Eldoria.';
+            heroConfig.silverWeapon = false;
 
             player.x = 1200;
             player.y = 1250;
@@ -2572,82 +2860,13 @@
 
         document.getElementById('btnStartGame').onclick = startAdventure;
         document.getElementById('btnBackToCreator').onclick = returnToCreator;
-
-        function resizeGameCanvas() {
+        document.getElementById('btnRestVillage').onclick = () => {
             if (!gameActive) return;
-            const rect = gameCanvas.parentElement.getBoundingClientRect();
-            gameCanvas.width = Math.max(300, Math.floor(rect.width));
-            gameCanvas.height = Math.max(300, Math.floor(rect.height));
-        }
-        window.addEventListener('resize', resizeGameCanvas);
-
-        function renderPortraits() {
-            ['hudPortrait', 'bookPortrait'].forEach(id => {
-                const c = document.getElementById(id);
-                if (!c) return;
-                const ctx = c.getContext('2d');
-                ctx.clearRect(0, 0, c.width, c.height);
-                drawHeroSprite(ctx, c.width / 2, c.height * 0.65, c.width / 34, heroConfig, { facing: 'down' });
-            });
-        }
-
-        function updateGameHUD() {
-            document.getElementById('hudName').textContent = heroConfig.name;
-            document.getElementById('hudLevel').textContent = `Nv. ${player.level}`;
-            document.getElementById('hudTitle').textContent = heroConfig.title;
-            const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
-            document.getElementById('hudHpBar').style.width = `${hpPct}%`;
-            document.getElementById('hudHpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
-
-            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
-            document.getElementById('hudWeaponIcon').textContent = wObj.icon;
-            document.getElementById('hudWeaponName').textContent = wObj.name;
-            document.getElementById('hudGold').textContent = player.gold;
-            document.getElementById('hudKills').textContent = player.kills;
-        }
-
-        // --- LIVRO DE LORE NO JOGO ---
-        function openLoreBook() {
-            const modal = document.getElementById('loreBookModal');
-            renderPortraits();
-            document.getElementById('bookName').textContent = heroConfig.name;
-            document.getElementById('bookTitle').textContent = `"${heroConfig.title}"`;
-            const rObj = RACES.find(r => r.id === (heroConfig.race || 'human')) || RACES[0];
-            document.getElementById('bookRace').textContent = `${rObj.icon} ${rObj.name}`;
-            document.getElementById('bookGender').textContent = heroConfig.gender === 'male' ? '♂ Homem' : '♀ Mulher';
-            
-            const outObj = OUTFIT_STYLES.find(o => o.id === heroConfig.outfit);
-            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon);
-            document.getElementById('bookOutfit').textContent = outObj ? outObj.name : '';
-            document.getElementById('bookWeapon').textContent = wObj ? `${wObj.icon} ${wObj.name}` : '';
-            document.getElementById('bookStats').textContent = `${player.kills} Abates • ${player.gold} Ouro`;
-            document.getElementById('bookLoreText').textContent = heroConfig.lore;
-
-            renderJournalEntries();
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-        }
-
-        function renderJournalEntries() {
-            const container = document.getElementById('journalEntries');
-            container.innerHTML = '';
-            if (!heroConfig.journal || heroConfig.journal.length === 0) {
-                container.innerHTML = `<p class="text-xs italic text-stone-600">Nenhuma crônica registrada ainda.</p>`;
-                return;
-            }
-            heroConfig.journal.forEach((entry, idx) => {
-                const div = document.createElement('div');
-                div.className = 'bg-white/60 border border-amber-900/20 rounded-lg px-3 py-1.5 text-xs text-stone-900 flex gap-2';
-                div.innerHTML = `<span class="font-bold text-amber-800">#${idx + 1}</span><span>${entry}</span>`;
-                container.appendChild(div);
-            });
-        }
-
-        document.getElementById('btnOpenLoreBook').onclick = openLoreBook;
-        document.getElementById('btnCloseLoreBook').onclick = () => {
-            const modal = document.getElementById('loreBookModal');
-            modal.classList.add('hidden');
-            modal.classList.remove('flex');
+            player.x = 1200;
+            player.y = 1250;
+            player.hp = player.maxHp;
+            updateGameHUD();
+            showToast('Você retornou à Vila Central e recuperou toda a sua vida!', '🏕️');
         };
 
         document.getElementById('btnAddJournal').onclick = () => {
@@ -2667,7 +2886,7 @@
             if (!document.getElementById('loreBookModal').classList.contains('hidden')) return;
             if (!document.getElementById('multiplayerModal').classList.contains('hidden')) return;
 
-            const wObj = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
+            const wObj = getActiveWeaponStats();
             player.attackCooldown = wObj.cooldown;
             player.attackAnim = 1.0;
 
@@ -2685,6 +2904,7 @@
                     vy: dirY * 480,
                     damage: wObj.damage + (player.level - 1) * 5,
                     kind: wObj.id === 'staff' ? 'magic' : 'arrow',
+                    isSilver: !!wObj.isSilver,
                     life: wObj.range / 480
                 });
             } else {
@@ -2698,13 +2918,14 @@
                         y: hitY + Math.sin(ang) * 18,
                         vx: Math.cos(ang) * 90,
                         vy: Math.sin(ang) * 90,
-                        color: wObj.id === 'axe' ? '#fbbf24' : '#f8fafc',
+                        color: wObj.isSilver ? '#7dd3fc' : (wObj.id === 'axe' ? '#fbbf24' : '#f8fafc'),
                         size: 3.5,
                         life: 0.22
                     });
                 }
 
                 enemies.forEach(en => {
+                    if (en.isDead || en.hp <= 0) return;
                     const dist = Math.hypot(en.x - hitX, en.y - hitY);
                     if (dist <= wObj.range + en.radius) {
                         damageEnemy(en, wObj.damage + (player.level - 1) * 6, dirX, dirY);
@@ -2714,6 +2935,8 @@
         }
 
         function damageEnemy(en, dmg, pushX, pushY, fromNetwork = false) {
+            if (en.isDead || en.hp <= 0) return;
+
             if (mpState.role === 'client' && !fromNetwork) {
                 // Cliente notifica o Host para sincronizar a vida oficial do inimigo
                 broadcastToPeers({
@@ -2764,6 +2987,18 @@
                         life: 0.45
                     });
                 }
+
+                // Se for um esqueleto do Necromante e o mestre ainda estiver vivo, entra em pilha de ossos por 5s
+                if (en.kind === 'necro_skeleton') {
+                    const masterAlive = enemies.some(m => m.uid === en.masterUid && m.hp > 0);
+                    if (masterAlive) {
+                        en.hp = 0;
+                        en.isDead = true;
+                        en.respawnTimer = 5.0;
+                        showToast('O Necromante está canalizando magia para ressuscitar o esqueleto em 5s! Ataque o Mago!', '💀');
+                    }
+                }
+
                 updateGameHUD();
             }
         }
@@ -2804,7 +3039,37 @@
                     const dx = player.x - npc.x;
                     const dy = player.y - npc.y;
                     npc.facing = Math.abs(dx) > Math.abs(dy) ? (dx > 0 ? 'right' : 'left') : (dy > 0 ? 'down' : 'up');
-                    if (npc.healsPlayer && player.hp < player.maxHp) {
+                    if (npc.isSilverVendor) {
+                        const baseW = WEAPON_STYLES.find(w => w.id === heroConfig.weapon) || WEAPON_STYLES[0];
+                        const silverName = `${baseW.name} de Prata`;
+                        const silverDamage = baseW.damage * 2;
+                        if (heroConfig.silverWeapon) {
+                            showDialog(npc.name, `Sua ${silverName} já está forjada e reluzindo! Ela causa ${silverDamage} de dano base (o dobro da arma comum).`);
+                        } else {
+                            showDialog(
+                                npc.name,
+                                `Posso forjar uma ${silverName} (${silverDamage} de dano base — o dobro dos ${baseW.damage} atuais!) para substituir imediatamente a sua arma.`,
+                                {
+                                    info: `🪙 Custo: 500 moedas (Você tem: ${player.gold})`,
+                                    btnText: `⚔️ Comprar ${silverName} (500 🪙)`,
+                                    onConfirm: () => {
+                                        if (player.gold < 500) {
+                                            showToast(`Moedas insuficientes! Você precisa de 500 moedas (tem ${player.gold}).`, '🪙');
+                                            return;
+                                        }
+                                        player.gold -= 500;
+                                        heroConfig.silverWeapon = true;
+                                        updateGameHUD();
+                                        renderPortraits();
+                                        if (!heroConfig.journal) heroConfig.journal = [];
+                                        heroConfig.journal.push(`Adquiri a lendária ${silverName} na Vila Central por 500 moedas!`);
+                                        showDialog(npc.name, `Excelente escolha, ${heroConfig.name}! Sua nova ${silverName} já substituiu sua arma antiga e está causando o dobro de dano!`);
+                                        showToast(`${silverName} equipada! Dano dobrado!`, '✨');
+                                    }
+                                }
+                            );
+                        }
+                    } else if (npc.healsPlayer && player.hp < player.maxHp) {
                         player.hp = player.maxHp;
                         updateGameHUD();
                         showDialog(npc.name, `${npc.dialog} ✨ (Sua vida foi totalmente restaurada pela magia das fadas!)`);
@@ -2825,20 +3090,31 @@
                         player.gold += obj.gold;
                         updateGameHUD();
                         showDialog(obj.title, obj.message);
-                        if (!heroConfig.journal) heroConfig.journal = [];
-                        heroConfig.journal.push(`Encontrei um baú escondido em Eldoria (+${obj.gold} ouro).`);
                     } else {
-                        showDialog(obj.title, 'Este baú já foi saqueado e está vazio.');
+                        showDialog(obj.title, 'Este baú já foi aberto e está vazio.');
                     }
-                } else {
+                } else if (obj.title && obj.message) {
                     showDialog(obj.title, obj.message);
                 }
             }
         }
 
-        function showDialog(speaker, text) {
+        function showDialog(speaker, text, action = null) {
             document.getElementById('dialogSpeaker').textContent = speaker;
             document.getElementById('dialogText').textContent = text;
+            const actionArea = document.getElementById('dialogActionArea');
+            const actionInfo = document.getElementById('dialogActionInfo');
+            const actionBtn = document.getElementById('btnDialogAction');
+            if (action && actionArea && actionInfo && actionBtn) {
+                actionInfo.textContent = action.info || '';
+                actionBtn.textContent = action.btnText || 'Confirmar';
+                actionBtn.onclick = action.onConfirm;
+                actionArea.classList.remove('hidden');
+                actionArea.classList.add('flex');
+            } else if (actionArea) {
+                actionArea.classList.add('hidden');
+                actionArea.classList.remove('flex');
+            }
             document.getElementById('dialogBox').classList.remove('hidden');
         }
 
@@ -2972,7 +3248,10 @@
                                 aggroRange: e.aggroRange,
                                 xp: e.xp,
                                 gold: e.gold,
-                                isBoss: !!e.isBoss
+                                isBoss: !!e.isBoss,
+                                isDead: !!e.isDead,
+                                respawnTimer: e.respawnTimer || 0,
+                                masterUid: e.masterUid || null
                             }))
                         });
                     }
@@ -3106,6 +3385,7 @@
 
                 let hit = false;
                 for (const en of enemies) {
+                    if (en.isDead || en.hp <= 0) continue;
                     if (Math.hypot(en.x - p.x, en.y - p.y) < en.radius + 10) {
                         const len = Math.hypot(p.vx, p.vy) || 1;
                         damageEnemy(en, p.damage, p.vx / len, p.vy / len);
@@ -3119,7 +3399,7 @@
                 }
             }
 
-            // Projéteis de Fogo do Dragão
+            // Projéteis de Fogo do Dragão e Orbes Necromânticos
             for (let i = enemyProjectiles.length - 1; i >= 0; i--) {
                 const ep = enemyProjectiles[i];
                 ep.x += ep.vx * dt;
@@ -3130,7 +3410,7 @@
                     player.hp -= ep.damage;
                     player.hurtTimer = 0.25;
                     player.invulnTimer = 0.8;
-                    floatingTexts.push({ x: player.x, y: player.y - 26, text: `-${ep.damage}`, color: '#fb923c', life: 0.75 });
+                    floatingTexts.push({ x: player.x, y: player.y - 26, text: `-${ep.damage}`, color: ep.kind === 'necrotic' ? '#c084fc' : '#fb923c', life: 0.75 });
                     updateGameHUD();
                     ep.life = 0;
                     if (player.hp <= 0) {
@@ -3147,6 +3427,51 @@
             // Inimigos e Chefes
             for (let i = enemies.length - 1; i >= 0; i--) {
                 const en = enemies[i];
+
+                // Lógica de Esqueleto Caído aguardando ressurreição do Necromante (5s)
+                if (en.kind === 'necro_skeleton' && en.isDead) {
+                    const master = enemies.find(m => m.uid === en.masterUid && m.hp > 0);
+                    if (!master) {
+                        // Mago Necromante morreu: maldição quebrada, esqueleto não ressuscita mais!
+                        for (let p = 0; p < 10; p++) {
+                            const ang = Math.random() * Math.PI * 2;
+                            particles.push({
+                                x: en.x, y: en.y,
+                                vx: Math.cos(ang) * 60, vy: Math.sin(ang) * 60,
+                                color: '#e2e8f0', size: 3.5, life: 0.5
+                            });
+                        }
+                        enemies.splice(i, 1);
+                        continue;
+                    }
+
+                    if (mpState.role !== 'client') {
+                        en.respawnTimer -= dt;
+                        if (en.respawnTimer <= 0) {
+                            en.isDead = false;
+                            en.hp = en.maxHp;
+                            en.respawnTimer = 0;
+                            master.castAnimTimer = 0.85;
+                            floatingTexts.push({
+                                x: en.x,
+                                y: en.y - 28,
+                                text: 'RESSUSCITADO!',
+                                color: '#d8b4fe',
+                                life: 1.0
+                            });
+                            for (let p = 0; p < 16; p++) {
+                                const ang = (p / 16) * Math.PI * 2;
+                                particles.push({
+                                    x: en.x, y: en.y,
+                                    vx: Math.cos(ang) * 95, vy: Math.sin(ang) * 95,
+                                    color: '#a855f7', size: 4.5, life: 0.55
+                                });
+                            }
+                        }
+                    }
+                    continue;
+                }
+
                 if (en.hp <= 0) {
                     if (en.kind === 'dragon') {
                         showToast('INCRÍVEL! Você derrotou Ignis, o Dragão Ancestral!', '🐉');
@@ -3156,6 +3481,17 @@
                         showToast('Você venceu Fenrir, o Homem Lobo da Floresta Sombria!', '🐺');
                         if (!heroConfig.journal) heroConfig.journal = [];
                         heroConfig.journal.push('Sobrevivi à emboscada do Homem Lobo Sombrio na Floresta Oeste.');
+                    } else if (en.kind === 'necromancer') {
+                        showToast('MALDIÇÃO QUEBRADA! Você derrotou Malakor, o Mago Necromante!', '🔮');
+                        if (!heroConfig.journal) heroConfig.journal = [];
+                        heroConfig.journal.push('Derrotei Malakor no Cemitério Sombrio ao leste e libertei os mortos de sua maldição!');
+                        // Faz todos os esqueletos restantes sob seu comando colapsarem
+                        enemies.forEach(sub => {
+                            if (sub.kind === 'necro_skeleton' && sub.masterUid === en.uid) {
+                                sub.hp = 0;
+                                sub.isDead = false;
+                            }
+                        });
                     } else if (en.isBoss && en.kind === 'orc_warrior') {
                         showToast('Você derrotou Grommash, o Chefe dos Orcs!', '🪓');
                     }
@@ -3163,6 +3499,7 @@
                     continue;
                 }
                 if (en.hurtTimer > 0) en.hurtTimer -= dt;
+                if (en.castAnimTimer > 0) en.castAnimTimer -= dt;
 
                 if (mpState.role === 'client') {
                     // Cliente interpola posição recebida do Host
@@ -3203,7 +3540,25 @@
                                         vx: Math.cos(ang + spread) * 280,
                                         vy: Math.sin(ang + spread) * 280,
                                         damage: 18,
+                                        kind: 'fire',
                                         life: 1.5
+                                    });
+                                }
+                            }
+                        } else if (en.kind === 'necromancer') {
+                            en.attackCooldown = (en.attackCooldown || 0) - dt;
+                            if (en.attackCooldown <= 0 && distToPlayer < 370) {
+                                en.attackCooldown = 1.85;
+                                en.castAnimTimer = 0.5;
+                                for (let spread = -0.18; spread <= 0.18; spread += 0.36) {
+                                    enemyProjectiles.push({
+                                        x: en.x + Math.cos(ang) * 24,
+                                        y: en.y + Math.sin(ang) * 24,
+                                        vx: Math.cos(ang + spread) * 265,
+                                        vy: Math.sin(ang + spread) * 265,
+                                        damage: 19,
+                                        kind: 'necrotic',
+                                        life: 1.55
                                     });
                                 }
                             }
@@ -3218,8 +3573,14 @@
                             }
                         }
 
-                        en.x += Math.cos(ang) * en.speed * moveMult * dt;
-                        en.y += Math.sin(ang) * en.speed * moveMult * dt;
+                        // O Necromante mantém certa distância tática enquanto lança magias
+                        if (en.kind === 'necromancer' && distToPlayer < 145) {
+                            en.x -= Math.cos(ang) * en.speed * 0.7 * dt;
+                            en.y -= Math.sin(ang) * en.speed * 0.7 * dt;
+                        } else {
+                            en.x += Math.cos(ang) * en.speed * moveMult * dt;
+                            en.y += Math.sin(ang) * en.speed * moveMult * dt;
+                        }
                     } else {
                         en.aiTimer -= dt;
                         if (en.aiTimer <= 0) {
@@ -3322,6 +3683,22 @@
             gCtx.ellipse(1660, 2080, 440, 240, 0, 0, Math.PI * 2);
             gCtx.fill();
 
+            // Bioma Leste: Cemitério Sombrio (x: 1780..2360, y: 540..1760)
+            gCtx.fillStyle = '#231c2e';
+            gCtx.fillRect(1780, 540, 580, 1220);
+            gCtx.fillStyle = 'rgba(126, 34, 206, 0.16)';
+            gCtx.beginPath();
+            gCtx.ellipse(2120, 1200, 230, 340, 0, 0, Math.PI * 2);
+            gCtx.fill();
+
+            // Névoa fantasmagórica animada sobre o Cemitério Sombrio
+            const fogShift = Math.sin(performance.now() * 0.0012) * 28;
+            gCtx.fillStyle = 'rgba(168, 85, 247, 0.08)';
+            gCtx.beginPath();
+            gCtx.ellipse(2020 + fogShift, 980, 190, 65, 0, 0, Math.PI * 2);
+            gCtx.ellipse(2060 - fogShift, 1420, 200, 70, 0, 0, Math.PI * 2);
+            gCtx.fill();
+
             // --- ESTRADAS E PRAÇA DA VILA CENTRAL ---
             gCtx.fillStyle = '#8f7352';
             gCtx.fillRect(660, 1175, WORLD_SIZE - 820, 50);
@@ -3380,6 +3757,18 @@
                     gCtx.beginPath();
                     gCtx.arc(d.x, d.y, 4.5, Math.PI, 0);
                     gCtx.fill();
+                } else if (d.type === 'wisp') {
+                    const pulse = 2.2 + Math.sin(performance.now() * 0.006 + d.x) * 1.1;
+                    gCtx.fillStyle = d.color;
+                    gCtx.globalAlpha = 0.55;
+                    gCtx.beginPath();
+                    gCtx.arc(d.x, d.y - pulse, pulse, 0, Math.PI * 2);
+                    gCtx.fill();
+                    gCtx.globalAlpha = 1;
+                } else if (d.type === 'bone_shard') {
+                    gCtx.fillStyle = '#cbd5e1';
+                    gCtx.fillRect(d.x - 3, d.y, 6, 2);
+                    gCtx.fillRect(d.x - 1, d.y - 2, 2, 5);
                 } else {
                     gCtx.fillStyle = '#64748b';
                     gCtx.beginPath();
@@ -3463,46 +3852,88 @@
                         walkTime: player.walkTime,
                         isMoving: player.isMoving,
                         attackProgress: player.attackAnim > 0 ? 1 - player.attackAnim : 0,
-                        hurtFlash: player.hurtTimer
+                        hurtFlash: player.hurtTimer > 0 ? 1 : 0
                     });
                 }
             });
 
-            // Projéteis do Jogador
+            // Projéteis disparados pelo Jogador
             projectiles.forEach(p => {
                 gCtx.save();
                 gCtx.translate(p.x, p.y);
+                if (p.isSilver) {
+                    gCtx.shadowColor = '#e0f2fe';
+                    gCtx.shadowBlur = 8;
+                }
                 if (p.kind === 'magic') {
-                    gCtx.fillStyle = '#38bdf8';
+                    gCtx.fillStyle = p.isSilver ? '#e0f2fe' : '#38bdf8';
                     gCtx.beginPath();
                     gCtx.arc(0, 0, 7, 0, Math.PI * 2);
                     gCtx.fill();
-                    gCtx.fillStyle = '#ffffff';
+                    gCtx.fillStyle = p.isSilver ? '#ffffff' : '#e0f2fe';
                     gCtx.beginPath();
                     gCtx.arc(0, 0, 3.5, 0, Math.PI * 2);
                     gCtx.fill();
                 } else {
-                    gCtx.rotate(Math.atan2(p.vy, p.vx));
-                    gCtx.fillStyle = '#fef08a';
-                    gCtx.fillRect(-10, -1.5, 20, 3);
+                    const ang = Math.atan2(p.vy, p.vx);
+                    gCtx.rotate(ang);
+                    gCtx.fillStyle = p.isSilver ? '#e2e8f0' : '#fef08a';
+                    gCtx.fillRect(-8, -1.5, 16, 3);
+                    gCtx.fillStyle = p.isSilver ? '#ffffff' : '#e2e8f0';
+                    gCtx.beginPath();
+                    gCtx.moveTo(8, -3);
+                    gCtx.lineTo(13, 0);
+                    gCtx.lineTo(8, 3);
+                    gCtx.closePath();
+                    gCtx.fill();
                 }
                 gCtx.restore();
             });
 
-            // Projéteis de Fogo do Dragão
+            // Projéteis de Fogo do Dragão e Energia Necromântica
             enemyProjectiles.forEach(ep => {
                 gCtx.save();
                 gCtx.translate(ep.x, ep.y);
-                gCtx.fillStyle = '#f97316';
-                gCtx.beginPath();
-                gCtx.arc(0, 0, 9, 0, Math.PI * 2);
-                gCtx.fill();
-                gCtx.fillStyle = '#fef08a';
-                gCtx.beginPath();
-                gCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
-                gCtx.fill();
+                if (ep.kind === 'necrotic') {
+                    gCtx.fillStyle = '#7e22ce';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 10, 0, Math.PI * 2);
+                    gCtx.fill();
+                    gCtx.fillStyle = '#34d399';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 5, 0, Math.PI * 2);
+                    gCtx.fill();
+                } else {
+                    gCtx.fillStyle = '#f97316';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 9, 0, Math.PI * 2);
+                    gCtx.fill();
+                    gCtx.fillStyle = '#fef08a';
+                    gCtx.beginPath();
+                    gCtx.arc(0, 0, 4.5, 0, Math.PI * 2);
+                    gCtx.fill();
+                }
                 gCtx.restore();
             });
+
+            // Raios espectrais de ressurreição ligando o Mago Necromante aos esqueletos caídos
+            const activeNecro = enemies.find(e => e.kind === 'necromancer' && e.hp > 0);
+            if (activeNecro) {
+                enemies.forEach(sk => {
+                    if (sk.kind === 'necro_skeleton' && sk.isDead && sk.masterUid === activeNecro.uid) {
+                        gCtx.save();
+                        gCtx.strokeStyle = 'rgba(192, 132, 252, 0.55)';
+                        gCtx.lineWidth = 2.5;
+                        gCtx.setLineDash([6, 6]);
+                        gCtx.lineDashOffset = -performance.now() * 0.04;
+                        gCtx.beginPath();
+                        gCtx.moveTo(activeNecro.x, activeNecro.y - 16);
+                        gCtx.lineTo(sk.x, sk.y);
+                        gCtx.stroke();
+                        gCtx.restore();
+                    }
+                });
+            }
 
             // Partículas
             particles.forEach(pt => {
@@ -3563,6 +3994,86 @@
             renderMinimap();
         }
 
+        function updateGameHUD() {
+            const wObj = getActiveWeaponStats();
+            document.getElementById('hudName').textContent = heroConfig.name;
+            document.getElementById('hudTitle').textContent = heroConfig.title;
+            document.getElementById('hudLevel').textContent = `Nv. ${player.level}`;
+
+            const hpPct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
+            document.getElementById('hudHpBar').style.width = `${hpPct}%`;
+            document.getElementById('hudHpText').textContent = `${Math.ceil(player.hp)} / ${player.maxHp}`;
+
+            document.getElementById('hudWeaponIcon').textContent = wObj.icon;
+            document.getElementById('hudWeaponName').textContent = wObj.name;
+            document.getElementById('hudGold').textContent = player.gold;
+            document.getElementById('hudKills').textContent = player.kills;
+        }
+
+        function renderPortraits() {
+            ['hudPortrait', 'bookPortrait'].forEach(id => {
+                const c = document.getElementById(id);
+                if (!c) return;
+                const ctx = c.getContext('2d');
+                ctx.clearRect(0, 0, c.width, c.height);
+                drawHeroSprite(ctx, c.width / 2, c.height * 0.64, c.width / 34, heroConfig, { facing: 'down' });
+            });
+        }
+
+        function openLoreBook() {
+            renderPortraits();
+            const outObj = OUTFIT_STYLES.find(o => o.id === heroConfig.outfit);
+            const wObj = getActiveWeaponStats();
+            const rObj = RACES.find(r => r.id === (heroConfig.race || 'human')) || RACES[0];
+
+            document.getElementById('bookName').textContent = heroConfig.name;
+            document.getElementById('bookTitle').textContent = `"${heroConfig.title}"`;
+            document.getElementById('bookRace').textContent = `${rObj.icon} ${rObj.name}`;
+            document.getElementById('bookGender').textContent = heroConfig.gender === 'male' ? '♂ Homem' : '♀ Mulher';
+            document.getElementById('bookOutfit').textContent = outObj ? outObj.name : '-';
+            document.getElementById('bookWeapon').textContent = wObj ? `${wObj.icon} ${wObj.name}` : '-';
+            document.getElementById('bookStats').textContent = `${player.kills} Abates • ${player.gold} Ouro`;
+            document.getElementById('bookLoreText').textContent = heroConfig.lore;
+
+            renderJournalEntries();
+
+            const modal = document.getElementById('loreBookModal');
+            modal.classList.remove('hidden');
+            modal.classList.add('flex');
+        }
+
+        function renderJournalEntries() {
+            const container = document.getElementById('journalEntries');
+            container.innerHTML = '';
+            const entries = heroConfig.journal || [];
+            if (entries.length === 0) {
+                container.innerHTML = `<p class="text-xs italic text-stone-600">Nenhuma anotação de viagem registrada ainda.</p>`;
+                return;
+            }
+            entries.forEach((txt, i) => {
+                const div = document.createElement('div');
+                div.className = 'bg-white/60 border border-amber-900/20 rounded-lg px-3 py-2 text-xs text-stone-900 flex items-start gap-2';
+                div.innerHTML = `<span class="font-bold text-amber-800">#${i + 1}</span><span>${txt}</span>`;
+                container.appendChild(div);
+            });
+        }
+
+        document.getElementById('btnOpenLoreBook').onclick = openLoreBook;
+        document.getElementById('btnCloseLoreBook').onclick = () => {
+            const modal = document.getElementById('loreBookModal');
+            modal.classList.add('hidden');
+            modal.classList.remove('flex');
+        };
+
+        function resizeGameCanvas() {
+            if (!gameActive) return;
+            const parent = gameCanvas.parentElement;
+            if (!parent) return;
+            gameCanvas.width = parent.clientWidth;
+            gameCanvas.height = parent.clientHeight;
+        }
+        window.addEventListener('resize', resizeGameCanvas);
+
         function renderMinimap() {
             const mCanvas = document.getElementById('minimapCanvas');
             if (!mCanvas) return;
@@ -3583,6 +4094,8 @@
             mCtx.fillRect(0, 1760 * scale, 1160 * scale, 640 * scale);
             mCtx.fillStyle = '#4ade80';
             mCtx.fillRect(1200 * scale, 1760 * scale, 1200 * scale, 640 * scale);
+            mCtx.fillStyle = '#3b2654';
+            mCtx.fillRect(1780 * scale, 540 * scale, 620 * scale, 1220 * scale);
 
             mCtx.fillStyle = '#d6d3d1';
             mCtx.fillRect((1200 - 120) * scale, (940 - 50) * scale, 240 * scale, 100 * scale);
@@ -3597,6 +4110,12 @@
                 mCtx.fillStyle = '#a855f7';
                 mCtx.beginPath();
                 mCtx.arc(260 * scale, 1200 * scale, 3.5, 0, Math.PI * 2);
+                mCtx.fill();
+            }
+            if (enemies.some(e => e.kind === 'necromancer')) {
+                mCtx.fillStyle = '#c084fc';
+                mCtx.beginPath();
+                mCtx.arc(2180 * scale, 1200 * scale, 4, 0, Math.PI * 2);
                 mCtx.fill();
             }
             mCtx.fillStyle = '#f97316';
@@ -3867,6 +4386,104 @@
                     ctx.fillStyle = '#fbbf24';
                     ctx.fillRect(-3, -3, 6, 6);
                 }
+            } else if (obj.type === 'iron_fence') {
+                ctx.fillStyle = '#18181b';
+                ctx.fillRect(-3, -24, 6, 36);
+                ctx.fillRect(-10, -16, 20, 3);
+                ctx.fillRect(-10, -2, 20, 3);
+                ctx.beginPath();
+                ctx.moveTo(-4, -24);
+                ctx.lineTo(0, -31);
+                ctx.lineTo(4, -24);
+                ctx.fill();
+            } else if (obj.type === 'gravestone') {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 16, 6, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#64748b';
+                ctx.strokeStyle = '#334155';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.arc(0, -8, 12, Math.PI, 0);
+                ctx.lineTo(12, 10);
+                ctx.lineTo(-12, 10);
+                ctx.closePath();
+                ctx.fill();
+                ctx.stroke();
+                ctx.fillStyle = '#1e293b';
+                ctx.fillRect(-5, -8, 10, 2);
+                ctx.fillRect(-1, -12, 2, 10);
+            } else if (obj.type === 'cross_grave') {
+                ctx.fillStyle = 'rgba(0,0,0,0.35)';
+                ctx.beginPath();
+                ctx.ellipse(0, 12, 14, 5, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.save();
+                ctx.rotate(0.14);
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-3, -22, 6, 32);
+                ctx.fillRect(-11, -14, 22, 5);
+                ctx.restore();
+            } else if (obj.type === 'dead_tree') {
+                ctx.fillStyle = 'rgba(0,0,0,0.38)';
+                ctx.beginPath();
+                ctx.ellipse(0, 16, 24, 8, 0, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.strokeStyle = '#3f3f46';
+                ctx.lineWidth = 6;
+                ctx.lineCap = 'round';
+                ctx.beginPath();
+                ctx.moveTo(0, 14);
+                ctx.lineTo(0, -18);
+                ctx.moveTo(0, -8);
+                ctx.lineTo(-18, -26);
+                ctx.moveTo(0, -12);
+                ctx.lineTo(17, -28);
+                ctx.moveTo(-10, -18);
+                ctx.lineTo(-22, -16);
+                ctx.stroke();
+            } else if (obj.type === 'mausoleum') {
+                ctx.fillStyle = 'rgba(0,0,0,0.45)';
+                ctx.fillRect(-48, -26, 96, 66);
+                ctx.fillStyle = '#334155';
+                ctx.strokeStyle = '#1e293b';
+                ctx.lineWidth = 3;
+                ctx.fillRect(-44, -36, 88, 68);
+                ctx.strokeRect(-44, -36, 88, 68);
+                // Telhado triangular sombrio
+                ctx.fillStyle = '#1e1b4b';
+                ctx.beginPath();
+                ctx.moveTo(-50, -36);
+                ctx.lineTo(0, -68);
+                ctx.lineTo(50, -36);
+                ctx.closePath();
+                ctx.fill();
+                // Portal rúnico roxo
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(0, 8, 16, Math.PI, 0);
+                ctx.lineTo(16, 32);
+                ctx.lineTo(-16, 32);
+                ctx.closePath();
+                ctx.fill();
+                ctx.strokeStyle = '#a855f7';
+                ctx.lineWidth = 2;
+                ctx.stroke();
+            } else if (obj.type === 'soul_brazier') {
+                ctx.fillStyle = '#27272a';
+                ctx.beginPath();
+                ctx.arc(0, 4, 12, 0, Math.PI * 2);
+                ctx.fill();
+                const flicker = Math.sin(performance.now() * 0.012 + obj.x) * 3;
+                ctx.fillStyle = '#9333ea';
+                ctx.beginPath();
+                ctx.arc(0, -6, 10 + flicker * 0.35, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.arc(0, -5, 5, 0, Math.PI * 2);
+                ctx.fill();
             }
 
             ctx.restore();
@@ -4023,6 +4640,99 @@
                 ctx.fill();
                 ctx.scale(1 / sc, 1 / sc);
 
+            } else if (en.kind === 'necromancer') {
+                // Aura necromântica pulsante
+                const auraR = 26 + Math.sin(performance.now() * 0.006) * 4;
+                ctx.fillStyle = en.castAnimTimer > 0 ? 'rgba(192, 132, 252, 0.38)' : 'rgba(126, 34, 206, 0.24)';
+                ctx.beginPath();
+                ctx.arc(0, 2, auraR, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Manto roxo-escuro com detalhes dourados
+                ctx.fillStyle = '#3b0764';
+                ctx.beginPath();
+                ctx.moveTo(-16, 20);
+                ctx.lineTo(-11, -10);
+                ctx.lineTo(11, -10);
+                ctx.lineTo(16, 20);
+                ctx.closePath();
+                ctx.fill();
+
+                ctx.strokeStyle = '#facc15';
+                ctx.lineWidth = 1.6;
+                ctx.beginPath();
+                ctx.moveTo(0, -8);
+                ctx.lineTo(0, 19);
+                ctx.stroke();
+
+                // Capuz sombrio
+                ctx.fillStyle = '#2e1065';
+                ctx.beginPath();
+                ctx.arc(0, -18, 13, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.beginPath();
+                ctx.moveTo(-12, -20);
+                ctx.lineTo(0, -35);
+                ctx.lineTo(12, -20);
+                ctx.closePath();
+                ctx.fill();
+
+                // Rosto na sombra & olhos roxos brilhantes
+                ctx.fillStyle = '#090d16';
+                ctx.beginPath();
+                ctx.arc(0, -16, 8, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#e879f9';
+                ctx.beginPath();
+                ctx.arc(-3.5, -16, 2, 0, Math.PI * 2);
+                ctx.arc(3.5, -16, 2, 0, Math.PI * 2);
+                ctx.fill();
+
+                // Cajado com crânio e orbe necromântico
+                const staffLift = en.castAnimTimer > 0 ? -10 : 0;
+                ctx.fillStyle = '#581c87';
+                ctx.fillRect(14, -22 + staffLift, 3.5, 40);
+                ctx.fillStyle = '#e2e8f0';
+                ctx.beginPath();
+                ctx.arc(15.8, -24 + staffLift, 5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#34d399';
+                ctx.beginPath();
+                ctx.arc(15.8, -31 + staffLift, 4.5, 0, Math.PI * 2);
+                ctx.fill();
+
+            } else if (en.kind === 'necro_skeleton' && en.isDead) {
+                // Esqueleto caído em pilha de ossos com círculo rúnico e contagem regressiva de 5s
+                const pulse = Math.sin(performance.now() * 0.01) * 2;
+                ctx.strokeStyle = '#a855f7';
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.ellipse(0, 6, 20 + pulse, 10 + pulse * 0.4, 0, 0, Math.PI * 2);
+                ctx.stroke();
+
+                ctx.fillStyle = 'rgba(147, 51, 234, 0.2)';
+                ctx.fill();
+
+                // Ossos espalhados e crânio no chão
+                ctx.fillStyle = '#cbd5e1';
+                ctx.fillRect(-10, 4, 18, 3);
+                ctx.fillRect(-6, 8, 16, 3);
+                ctx.beginPath();
+                ctx.arc(8, 3, 6.5, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.fillStyle = '#7e22ce';
+                ctx.fillRect(5, 2, 2, 2);
+                ctx.fillRect(9, 2, 2, 2);
+
+                // Contador regressivo visível ("Ressuscitando: 5s... 1s")
+                const secs = Math.max(1, Math.ceil(en.respawnTimer || 0));
+                ctx.font = 'bold 11px "Plus Jakarta Sans", sans-serif';
+                ctx.textAlign = 'center';
+                ctx.fillStyle = '#000';
+                ctx.fillText(`Ressuscitando: ${secs}s`, 1, -13);
+                ctx.fillStyle = '#e879f9';
+                ctx.fillText(`Ressuscitando: ${secs}s`, 0, -14);
+
             } else if (en.kind === 'slime') {
                 const squish = Math.sin(performance.now() * 0.008) * 2;
                 ctx.fillStyle = 'rgba(0,0,0,0.28)';
@@ -4038,24 +4748,36 @@
                 ctx.fillRect(-6, -3, 3, 4);
                 ctx.fillRect(3, -3, 3, 4);
             } else {
+                // Esqueleto Errante ou Esqueleto Guardião do Necromante
+                const isNecroSkel = en.kind === 'necro_skeleton';
                 ctx.fillStyle = 'rgba(0,0,0,0.28)';
                 ctx.beginPath();
                 ctx.ellipse(0, 14, 13, 5, 0, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#cbd5e1';
+                ctx.fillStyle = isNecroSkel ? '#e2e8f0' : '#cbd5e1';
                 ctx.beginPath();
                 ctx.roundRect(-10, -4, 20, 18, 5);
                 ctx.fill();
-                ctx.fillStyle = '#f1f5f9';
+                // Costelas
+                ctx.fillStyle = '#475569';
+                ctx.fillRect(-6, 0, 12, 2);
+                ctx.fillRect(-6, 5, 12, 2);
+                // Crânio
+                ctx.fillStyle = '#f8fafc';
                 ctx.beginPath();
                 ctx.arc(0, -13, 9.5, 0, Math.PI * 2);
                 ctx.fill();
-                ctx.fillStyle = '#ef4444';
+                ctx.fillStyle = isNecroSkel ? '#a855f7' : '#ef4444';
                 ctx.fillRect(-4, -15, 2.5, 2.5);
                 ctx.fillRect(2, -15, 2.5, 2.5);
+                // Espada enferrujada
+                ctx.fillStyle = '#94a3b8';
+                ctx.fillRect(11, -12, 3, 18);
+                ctx.fillStyle = '#78350f';
+                ctx.fillRect(9, 2, 7, 2.5);
             }
 
-            if (en.isBoss || en.hp < en.maxHp) {
+            if (!en.isDead && (en.isBoss || en.hp < en.maxHp)) {
                 const barW = en.isBoss ? 68 : 34;
                 const barY = en.kind === 'dragon' ? -64 : (en.isBoss ? -52 : -30);
 
@@ -4064,13 +4786,13 @@
                     ctx.textAlign = 'center';
                     ctx.fillStyle = '#000';
                     ctx.fillText(en.name, 1, barY - 5);
-                    ctx.fillStyle = '#fde047';
+                    ctx.fillStyle = en.kind === 'necromancer' ? '#e879f9' : '#fde047';
                     ctx.fillText(en.name, 0, barY - 6);
                 }
 
                 ctx.fillStyle = 'rgba(0,0,0,0.75)';
                 ctx.fillRect(-barW / 2, barY, barW, 5);
-                ctx.fillStyle = en.isBoss ? '#f97316' : '#ef4444';
+                ctx.fillStyle = en.kind === 'necromancer' ? '#a855f7' : (en.isBoss ? '#f97316' : '#ef4444');
                 ctx.fillRect(-barW / 2, barY, barW * Math.max(0, en.hp / en.maxHp), 5);
             }
 
